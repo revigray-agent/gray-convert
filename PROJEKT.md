@@ -17,7 +17,9 @@ Gældende kilde til krav, beslutninger, status, kendte fejl og seneste fungerend
 
 **Observation (bilag, 6.11.2026):** Bilagsmotoren i EconAgent (`archive.mjs` `inspectInputs` og `source-csv.mjs`) kræver præcis én posterings-CSV i input, eksporteret fra Uniconta i Windows-1252. Den bruger **ikke** finansposterne fra Totalbackup. Ligger der en gammel CSV (fx kun 2025) i input, findes 2026-referencerne ikke. Det er en mulig forklaring på, at bilagene til 2026 ikke blev fundet for Nevola. Ikke verificeret. Finansposterne fra Totalbackup er UTF-8 og kan ikke læses direkte af bilagsmotoren. Convert laver derfor en Windows-1252-kopi til diagnosen.
 
-**Næste skridt:** Kør EconAgents Efterkontrol ([5] → [1]) for 2465930, som afgør, om de 290 linjer er en korrekt import. Byg derefter den rigtige efterkontrol i Convert (EconAgents konvertering + journal-verification). Den skal alligevel bruges til import i v0.4.
+**Afklaret 6.11.2026:** EconAgents efterkontrol (2.6.8, [5] → [1]) for 2465930 gav KLADDEKONTROL-SUCCES: de 290 linjer i kladden 'EconAgent' svarer til importplanen (heraf 172 linjer fra tidligere verificerede importer). Kladden beholdes. For Nevola 2026 mangler kun bilagene.
+
+**Næste skridt:** Den rigtige efterkontrol i Convert (EconAgents konvertering + journal-verification). Den skal alligevel bruges til import i v0.4.
 
 **Kendt begrænsning:** Versionsmærker (tags) kan ikke lægges på GitHub fra Claudes miljø. Mærket `v0.1.0` mangler derfor på GitHub.
 
