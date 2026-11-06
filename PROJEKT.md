@@ -5,14 +5,14 @@ Gældende kilde til krav, beslutninger, status, kendte fejl og seneste fungerend
 ## 0. Status
 | Version | Dato | Indhold | Testet |
 |---|---|---|---|
-| **v0.2.0** | 6.11.2026 | Kundenummer indtastes første gang og gemmes (B23). Kundemappen findes i klientdata-mappen ud fra "<nr> <navn>", og ingen eller flere træf giver STOP (B11). `GFinans\<aftale>` oprettes med input, output og work samt `GRAY-Convert-Kunde.json` (B3, B12). Klientdata-mappen angives under Indstillinger. **Læs Uniconta-input** med EconAgents egne moduler, kopieret uændret til `econagent\` (se `econagent/KILDE.md`). Viser Totalbackup, firma i Uniconta, antal poster, bilag og konti, periode, debet/kredit/difference og fysiske bilag. Finansposterne dannes i `work\backup-finance` som i EconAgent. **Ingen kontakt til e-conomic i de nye funktioner.** | 19 automatiske tests bestået (Linux; syntetiske Uniconta-ZIP'er). Gennemgående test af webserveren (Linux). **Ikke afprøvet på Windows eller med rigtige Uniconta-filer.** |
+| **v0.2.0** | 6.11.2026 | Kundenummer indtastes første gang og gemmes (B23). Kundemappen findes i klientdata-mappen ud fra "<nr> <navn>", og ingen eller flere træf giver STOP (B11). `GFinans\<aftale>` oprettes med input, output og work samt `GRAY-Convert-Kunde.json` (B3, B12). Klientdata-mappen angives under Indstillinger. **Læs Uniconta-input** med EconAgents egne moduler, kopieret uændret til `econagent\` (se `econagent/KILDE.md`). Viser Totalbackup, firma i Uniconta, antal poster, bilag og konti, periode, debet/kredit/difference og fysiske bilag. Finansposterne dannes i `work\backup-finance` som i EconAgent. **Ingen kontakt til e-conomic i de nye funktioner.** | 19 automatiske tests bestået (Linux). **Afprøvet på Windows 6.11.2026 med rigtige Uniconta-filer (Nevola ApS, lagt i input for 2471807 / kundenr. 002):** 1.076 poster, 389 bilag, 43 konti, periode 2025-05-01 til 2026-05-18, debet = kredit = 945.703,31 (difference 0,00), 135 fysiske bilag (pdf). Kundemappe fundet, og aftalemapper oprettet. Tallene er ikke sammenlignet med EconAgents dashboard. |
 | **v0.1.0** | 6.11.2026 | Forside med aftalevalg. Engangskopi af adgangen fra EconAgent (login, AppSecretToken, aftaletokens). Hent token med agentbrugeren (EconAgents loginflow). Kontrol mod `GET /self` og visning af firmanavn. Krypteret lager og låsefil som GRAY Rapport. **Ingen skrivning til regnskabsdata.** Eneste ændring i e-conomic: "Hent token" kan give appen EconAgent adgang til en aftale, præcis som EconAgent gør. | 11 automatiske tests bestået (Linux, falsk e-conomic). **Afprøvet på Windows mod rigtig e-conomic 6.11.2026 (Jesper, gray-t16, kørt fra `F:\Convert`):** adgang hentet fra EconAgent (login, AppSecretToken og 3/3 aftaletokens kontrolleret: 2460110, 2465556, 2465930). Token hentet med agentbrugeren til testaftale 2471807 (appen EconAgent fik adgang, tokenet blev kontrolleret mod `/self` og gemt). |
 
-**Seneste fungerende version:** v0.1.0 (commit `215a324`), afprøvet 6.11.2026. v0.2.0 afventer afprøvning.
+**Seneste fungerende version:** v0.2.0 (commit `1fbad0e`), afprøvet 6.11.2026.
 
 **Kendte fejl:** ingen kendte i Convert. Om EconAgent 2.6.8, se afsnit 4a.
 
-**Næste skridt:** Afprøv v0.2.0 med rigtige Uniconta-filer. Derefter kontrol/dashboard (stamdata og mapping mod e-conomic, kun læsning).
+**Næste skridt:** Kontrol/dashboard (stamdata og mapping mod e-conomic, kun læsning).
 
 **Kendt begrænsning:** Versionsmærker (tags) kan ikke lægges på GitHub fra Claudes miljø. Mærket `v0.1.0` mangler derfor på GitHub.
 
