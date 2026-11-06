@@ -2,6 +2,7 @@
 import { NAVN, VERSION } from './stier.mjs';
 import { IMPORT } from './kontrol.mjs';
 import { OMFANG } from './proeve.mjs';
+import { fortolkDato } from './dato.mjs';
 const KLADDE = IMPORT.kladdenavn;
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -162,7 +163,7 @@ ${rodMangler ? '<div class="msg err">Klientdata-mappen er ikke angivet. Angiv de
 <div id="kontrolMsg"></div></div>
 <div class="panel"><h2>Prøvekonvertering</h2>
 <p class="small">Konverterer Uniconta-input med EconAgents motor – <b>uden at skrive noget</b>. Der sendes intet til e-conomic, og kundens MappingKilde og ImportHistorik bliver kun læst (motoren arbejder på kopier). Resultatet afstemmes mod kilden pr. e-conomic-konto og sammenlignes med ImportHistorik. Alt gemmes i work\\proevekonvertering.</p>
-<table><tr><td style="width:160px">Periode</td><td><div class="row"><input type="text" id="pkFra" placeholder="fra åååå-mm-dd" style="max-width:150px"><input type="text" id="pkTil" placeholder="til åååå-mm-dd" style="max-width:150px"><span class="small">Tom = hele filen</span></div></td></tr>
+<table><tr><td style="width:160px">Periode</td><td><div class="row"><input type="text" id="pkFra" placeholder="fra, fx 010125" style="max-width:150px"><span class="small" id="pkFraTekst"></span></div><div class="row" style="margin-top:4px"><input type="text" id="pkTil" placeholder="til, fx 311225" style="max-width:150px"><span class="small" id="pkTilTekst"></span></div><div class="small">Fx 010125, 1/1-25 eller 01-01-2025. Tom = første/sidste dato.</div></td></tr>
 <tr><td>Omfang</td><td><select id="pkOmfang" style="max-width:320px">${Object.entries(OMFANG).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></td></tr>
 <tr><td>Moms</td><td><select id="pkMoms" style="max-width:320px"><option value="net">Netto (som EconAgents standard)</option><option value="gross">Brutto (momskoder i kladden)</option></select></td></tr></table>
 <div class="row" style="margin-top:8px"><button id="pkKnap" ${kunde.kundemappe ? '' : 'disabled'}>Kør prøvekonvertering</button></div>
@@ -246,8 +247,29 @@ document.getElementById('kontrolKnap').onclick = async (e) => {
 };`;
 
 const PROEVE_SCRIPT = `
+const fortolkDato = ${fortolkDato.toString()};
+const MDR = ['januar','februar','marts','april','maj','juni','juli','august','september','oktober','november','december'];
+function datoFelt(id) {
+  const el = document.getElementById(id), tekst = document.getElementById(id + 'Tekst');
+  const tjek = () => {
+    const iso = fortolkDato(el.value);
+    if (iso === null) { el.style.borderColor = 'var(--err)'; tekst.innerHTML = '<span class="err">Datoen kan ikke forstås</span>'; return false; }
+    el.style.borderColor = '';
+    if (!iso) { tekst.textContent = ''; return true; }
+    const [y, mm, d] = iso.split('-');
+    el.value = d + '-' + mm + '-' + y;
+    tekst.textContent = Number(d) + '. ' + MDR[Number(mm) - 1] + ' ' + y;
+    return true;
+  };
+  el.addEventListener('blur', tjek);
+  el.addEventListener('keydown', ev => { if (ev.key === 'Enter') tjek(); });
+  return tjek;
+}
+const tjekFra = datoFelt('pkFra'), tjekTil = datoFelt('pkTil');
 document.getElementById('pkKnap').onclick = async (e) => {
-  const m = document.getElementById('pkMsg'); e.target.disabled = true; besked(m, 'Konverterer … (kan tage et par minutter)');
+  const m = document.getElementById('pkMsg');
+  if (!tjekFra() || !tjekTil()) { besked(m, 'Ret datoen, før kørslen startes.', 'err'); return; }
+  e.target.disabled = true; besked(m, 'Konverterer … (kan tage et par minutter)');
   const valg = {fra: document.getElementById('pkFra').value, til: document.getElementById('pkTil').value, omfang: document.getElementById('pkOmfang').value, moms: document.getElementById('pkMoms').value};
   try {
     const r = await api('/api/aftale/' + NR + '/proeve', valg);

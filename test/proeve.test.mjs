@@ -25,7 +25,7 @@ const vaelgInput = () => ({ csvPath: path.join(FIX, 'Finansposter.csv'), backupZ
 
 test('valg kontrolleres før kørsel', () => {
   assert.deepEqual(tjekValg({}), { fra: '', til: '', omfang: 'full', moms: 'net' });
-  assert.throws(() => tjekValg({ fra: '2026-02-30' }), /åååå-mm-dd/);
+  assert.throws(() => tjekValg({ fra: '2026-02-30' }), /kan ikke forstås/);
   assert.throws(() => tjekValg({ fra: '2026-02-01', til: '2026-01-01' }), /efter/);
   assert.throws(() => tjekValg({ omfang: 'alt' }), /Ukendt omfang/);
   assert.throws(() => tjekValg({ moms: 'brutto' }), /netto eller brutto/);
@@ -107,4 +107,15 @@ test('Opret MappingKilde uden ark: Excel-trinnet kræves; kunden får ingen halv
   assert.match(r.fejl, /Excel på Windows/);
   assert.equal(r.gemt, false);
   assert.equal(fs.existsSync(mk), false);
+});
+
+test('meldingen siger, hvad der allerede kører', async () => {
+  const { opretMappingKilde } = await import('../src/proeve.mjs');
+  const st = kunde('k7');
+  const a = opretMappingKilde(A, st, { vaelgInput });
+  await assert.rejects(proevekonvertering(A, st, { omfang: 'finance' }, { vaelgInput }), /allerede en udfyldning af MappingKilde/);
+  await a;
+  const b = proevekonvertering(A, st, { omfang: 'finance' }, { vaelgInput });
+  await assert.rejects(opretMappingKilde(A, st, { vaelgInput }), /allerede en prøvekonvertering/);
+  await b;
 });

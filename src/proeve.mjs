@@ -14,20 +14,26 @@ import { SCOPES } from '../econagent/Program/src/conversion-options.mjs';
 import { historikFil } from './efterkontrol.mjs';
 import { publishFile } from '../econagent/Program/src/durable-store.mjs';
 import { mappingFil, laesMappinger } from './kontrol.mjs';
+import { fortolkDato } from './dato.mjs';
 
 const HER = path.dirname(fileURLToPath(import.meta.url));
 const ECONAGENT = path.resolve(HER, '..', 'econagent');
 const WORKER = path.join(HER, 'proeve-worker.mjs');
 const MAKS_TID = 15 * 60 * 1000;
-const igang = new Set();
+const igang = new Map(); // aftale -> hvad der kører
+function startKoersel(aftale, hvad) {
+  if (igang.has(aftale)) throw new Error(`Der kører allerede ${igang.get(aftale)} for aftalen. Vent, til den er færdig.`);
+  igang.set(aftale, hvad);
+}
 
 export const OMFANG = Object.fromEntries(Object.entries(SCOPES).map(([k, v]) => [k, v.label]));
 const digest = f => fs.existsSync(f) ? crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') : null;
-const isoOk = v => !v || (/^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v);
 
 export function tjekValg({ fra = '', til = '', omfang = 'full', moms = 'net' } = {}) {
-  fra = String(fra || '').trim(); til = String(til || '').trim(); omfang = String(omfang || 'full'); moms = String(moms || 'net');
-  if (!isoOk(fra) || !isoOk(til)) throw new Error('Datoer skal være åååå-mm-dd (eller tomme).');
+  const f = fortolkDato(fra), t = fortolkDato(til);
+  if (f === null) throw new Error(`Fra-datoen '${String(fra).trim()}' kan ikke forstås. Skriv fx 010525, 1/5-25 eller 01-05-2025.`);
+  if (t === null) throw new Error(`Til-datoen '${String(til).trim()}' kan ikke forstås. Skriv fx 300426, 30/4-26 eller 30-04-2026.`);
+  fra = f; til = t; omfang = String(omfang || 'full'); moms = String(moms || 'net');
   if (fra && til && fra > til) throw new Error('Fra-dato ligger efter til-dato.');
   if (!Object.hasOwn(SCOPES, omfang)) throw new Error(`Ukendt omfang: ${omfang}`);
   if (!['net', 'gross'].includes(moms)) throw new Error('Moms skal være netto eller brutto.');
@@ -70,8 +76,7 @@ const motorEnv = (aftale, ekstra = {}) => {
 // Der skrives intet til e-conomic.
 export async function opretMappingKilde(aftale, stier, { vaelgInput = selectInputFiles, excelMinutter = 15 } = {}) {
   aftale = String(aftale);
-  if (igang.has(aftale)) throw new Error('Der kører allerede en kørsel for aftalen.');
-  igang.add(aftale);
+  startKoersel(aftale, 'en udfyldning af MappingKilde');
   const start = Date.now();
   try {
     const filer = vaelgInput(stier.input);
@@ -108,8 +113,7 @@ export async function opretMappingKilde(aftale, stier, { vaelgInput = selectInpu
 export async function proevekonvertering(aftale, stier, valg = {}, { vaelgInput = selectInputFiles } = {}) {
   aftale = String(aftale);
   const v = tjekValg(valg);
-  if (igang.has(aftale)) throw new Error('Der kører allerede en prøvekonvertering for aftalen.');
-  igang.add(aftale);
+  startKoersel(aftale, 'en prøvekonvertering');
   const start = Date.now();
   try {
     const filer = vaelgInput(stier.input);
