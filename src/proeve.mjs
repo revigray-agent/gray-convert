@@ -40,11 +40,12 @@ export function tjekValg({ fra = '', til = '', omfang = 'full', moms = 'net' } =
   return { fra, til, omfang, moms };
 }
 
-function koer(job, env, logFil) {
+function koer(job, env, logFil, { worker = WORKER, stdin = null, maksTid = MAKS_TID } = {}) {
   return new Promise((ok, fejl) => {
     const ud = fs.openSync(logFil, 'a');
-    const p = spawn(process.execPath, [WORKER, job], { env, stdio: ['ignore', ud, ud], windowsHide: true });
-    const t = setTimeout(() => { p.kill(); fejl(new Error('Prøvekonverteringen tog for lang tid og er stoppet.')); }, MAKS_TID);
+    const p = spawn(process.execPath, [worker, job], { env, stdio: [stdin === null ? 'ignore' : 'pipe', ud, ud], windowsHide: true });
+    if (stdin !== null) { p.stdin.on('error', () => {}); p.stdin.end(stdin); }
+    const t = setTimeout(() => { p.kill(); fejl(new Error('Kørslen tog for lang tid og er stoppet.')); }, maksTid);
     p.on('error', e => { clearTimeout(t); fs.closeSync(ud); fejl(e); });
     p.on('exit', code => { clearTimeout(t); fs.closeSync(ud); ok(code); });
   });
@@ -225,4 +226,74 @@ export function senesteStamdata(stier) {
     try { const r = JSON.parse(fs.readFileSync(f, 'utf8')); if (r.korsel) return r; } catch { /* ufuldstændig kørsel springes over */ }
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// v0.6.0: Import til kassekladde (src/import-worker.mjs). To faser:
+//  forberedImport: alle EconAgents kontroller før import i en sandkasse – skriver intet (hverken e-conomic eller kundens filer).
+//  startImport:    ny sandkasse, samme kontroller, planen skal være uændret, bekræftet med aftalenummeret. Kører i baggrunden;
+//                  status hentes med importStatus(). ImportHistorik lægges i kundens aftalemappe som "påbegyndt" og efter
+//                  verificeret import. Kladden bogføres aldrig.
+const IMPORT_WORKER = path.join(HER, 'import-worker.mjs');
+const importer = new Map(); // aftale -> { koerer, korsel, log, resultat, start }
+
+function importJob(aftale, stier, v, { fase, plan = null, bekraeftelse = null, filer, ekstra = {} }) {
+  const { korsel, sandkasse, originaler, foer } = lavSandkasse(aftale, stier, 'import');
+  const jobFil = path.join(sandkasse, 'job.json');
+  fs.writeFileSync(jobFil, JSON.stringify({ fase, korsel, sandkasse, csvPath: filer.csvPath, backupZip: filer.backupZipPath, kladdenavn: IMPORT.kladdenavn,
+    baseUrl: ekstra.baseUrl, cfg: ekstra.cfg, browserMappe: ekstra.browserMappe, forventetPlan: plan, bekraeftelse,
+    kundeHistorik: originaler.historik, kundeHistorikDigest: foer.historik }, null, 2), 'utf8');
+  const env = motorEnv(aftale, { ECONAGENT_DATE_FROM: v.fra, ECONAGENT_DATE_TO: v.til, ECONAGENT_IMPORT_SCOPE: v.omfang, ECONAGENT_VAT_MODE: v.moms });
+  return { korsel, sandkasse, jobFil, env, logFil: path.join(sandkasse, 'koersel.log'), resultatFil: path.join(sandkasse, 'resultat.json'), originaler, foer };
+}
+
+// hemmelig: { app, grant, agent: { email, password } } – sendes kun til arbejdsprocessen via stdin
+export async function forberedImport(aftale, stier, valg, hemmelig, ekstra, { vaelgInput = selectInputFiles } = {}) {
+  aftale = String(aftale);
+  const v = tjekValg(valg);
+  if (importer.get(aftale)?.koerer) throw new Error('Der kører allerede en import for aftalen.');
+  startKoersel(aftale, 'en forberedelse af import');
+  try {
+    const filer = vaelgInput(stier.input);
+    if (!filer.backupZipPath) throw new Error('STOP: Uniconta Totalbackup-ZIP mangler i input-mappen.');
+    const j = importJob(aftale, stier, v, { fase: 'forbered', filer, ekstra });
+    const kode = await koer(j.jobFil, j.env, j.logFil, { worker: IMPORT_WORKER, stdin: JSON.stringify({ app: hemmelig.app, grant: hemmelig.grant }) });
+    const r = fs.existsSync(j.resultatFil) ? JSON.parse(fs.readFileSync(j.resultatFil, 'utf8')) : { ok: false, fejl: `Kørslen stoppede uden resultat (kode ${kode}). Se ${j.logFil}` };
+    const uroert = digest(j.originaler.mapping) === j.foer.mapping && digest(j.originaler.historik) === j.foer.historik;
+    if (!uroert) throw new Error('STOP: Kundens MappingKilde eller ImportHistorik blev ændret under forberedelsen.');
+    return { ...r, valg: v, korsel: j.korsel, mappe: j.sandkasse, log: j.logFil };
+  } finally { igang.delete(aftale); }
+}
+
+export function startImport(aftale, stier, valg, { plan, bekraeftelse }, hemmelig, ekstra, { vaelgInput = selectInputFiles } = {}) {
+  aftale = String(aftale);
+  const v = tjekValg(valg);
+  if (!/^[0-9a-f]{64}$/.test(String(plan || ''))) throw new Error('Forbered importen først.');
+  if (String(bekraeftelse ?? '').trim() !== aftale) throw new Error(`Skriv aftalenummeret ${aftale} for at bekræfte importen.`);
+  if (!hemmelig.agent?.email || !hemmelig.agent?.password) throw new Error('Agentens login mangler. Hent adgangen fra EconAgent på forsiden.');
+  if (importer.get(aftale)?.koerer) throw new Error('Der kører allerede en import for aftalen.');
+  startKoersel(aftale, 'en import');
+  const filer = (() => { try { return vaelgInput(stier.input); } catch (e) { igang.delete(aftale); throw e; } })();
+  let j;
+  try { j = importJob(aftale, stier, v, { fase: 'importer', plan, bekraeftelse: String(bekraeftelse).trim(), filer, ekstra }); }
+  catch (e) { igang.delete(aftale); throw e; }
+  const tilstand = { koerer: true, korsel: j.korsel, log: j.logFil, mappe: j.sandkasse, resultat: null, start: Date.now() };
+  importer.set(aftale, tilstand);
+  (async () => {
+    try {
+      const kode = await koer(j.jobFil, j.env, j.logFil, { worker: IMPORT_WORKER, stdin: JSON.stringify(hemmelig), maksTid: 45 * 60 * 1000 });
+      tilstand.resultat = fs.existsSync(j.resultatFil) ? JSON.parse(fs.readFileSync(j.resultatFil, 'utf8')) : { ok: false, fejl: `Importen stoppede uden resultat (kode ${kode}). Se loggen.` };
+    } catch (e) { tilstand.resultat = { ok: false, fejl: e.message }; }
+    finally { tilstand.koerer = false; igang.delete(aftale); }
+  })();
+  return { startet: true, korsel: j.korsel };
+}
+
+// Status til siden: om importen kører, de seneste loglinjer og resultatet
+export function importStatus(aftale) {
+  const t = importer.get(String(aftale));
+  if (!t) return { ingen: true };
+  let linjer = [];
+  try { linjer = fs.readFileSync(t.log, 'utf8').split(/\r?\n/).filter(Boolean).slice(-25); } catch { /* ingen log endnu */ }
+  return { koerer: t.koerer, korsel: t.korsel, log: linjer, logFil: t.log, mappe: t.mappe, resultat: t.resultat, sek: Math.round((Date.now() - t.start) / 1000) };
 }

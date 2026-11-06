@@ -13,8 +13,9 @@ import { kontrol, kopierMappingFraEconAgent, mappingFil, hentGyldigeMomskoder, h
 import { aabn } from './aaben.mjs';
 import { bilagsdiagnose, sammenlignKladde } from './diagnose.mjs';
 import { efterkontrol, kopierHistorikFraEconAgent, historikFil } from './efterkontrol.mjs';
-import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, senesteStamdata } from './proeve.mjs';
-import { NAVN, VERSION, laasFil } from './stier.mjs';
+import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, senesteStamdata, forberedImport, startImport, importStatus } from './proeve.mjs';
+import * as H from './hemmelig.mjs';
+import { NAVN, VERSION, laasFil, browserMappe } from './stier.mjs';
 import { forside, aftaleSide } from './views.mjs';
 
 const MAX_BODY = 64 * 1024;
@@ -118,6 +119,17 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
         return json(res, 200, await proevekonvertering(m[1], st, b));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/(import-forbered|import-start|import-status)$/.exec(p))) {
+        const b = await laesJson(req);
+        if (m[2] === 'import-status') return json(res, 200, importStatus(m[1]));
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        const c = E.creds(m[1]);
+        const ekstra = { baseUrl: E.BASE(), cfg: E.CFG, browserMappe: browserMappe() };
+        const valg = { fra: b.fra, til: b.til, omfang: b.omfang, moms: b.moms };
+        if (m[2] === 'import-forbered') return json(res, 200, await forberedImport(m[1], st, valg, { app: c.app, grant: c.grant }, ekstra));
+        return json(res, 202, startImport(m[1], st, valg, { plan: b.plan, bekraeftelse: b.bekraeftelse }, { app: c.app, grant: c.grant, agent: H.hent('agent') }, ekstra));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/stamdata$/.exec(p))) {
         await laesJson(req);

@@ -44,6 +44,9 @@ Opbygningen er den samme som i EconAgent: `Program` (koden) og `EconStamdata` (s
 | `0097ed460e2c89b9bbb2527063a3fe72056e6d1045f03a83404a3bc147e7a8ef` | `src/conversion-dashboard.mjs` |
 | `752b439f25e2548d82ebc59981274aed69ec6833fa584373df2ab1d9ac0adf6e` | `src/console-ui.mjs` |
 | `19518cc1cf6b716ace31a6f306ddb955120d0e2b157295fa176f92ea40e951f9` | `src/status-report.mjs` |
+| `1e6a8ff8ecf66111af0a4f3c5f2289f7f71818f4a88b1ab083a404b67701dcf4` | `src/journal-import-flow.mjs` |
+| `3f7de9938df705b9a5da2e634f0a0f67d3ab75fb33dd71bef6b983c046bacb81` | `core/economic-ui-import.mjs` |
+| `ca14c18fcfcf7545a639a1bea76e9b7f920ca312e83d326a99fa33491354b6d3` | `core/browser-auth.mjs` |
 
 ## Standarder (EconStamdata)
 

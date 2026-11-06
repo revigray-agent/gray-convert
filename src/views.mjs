@@ -58,7 +58,7 @@ function besked(el, tekst, slags){ el.innerHTML = tekst ? '<div class="msg ' + (
 export function layout(titel, indhold, script = '') {
   return `<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titel)} – ${NAVN}</title><style>${CSS}</style></head><body>
-<header><b>${NAVN} <span class="ver">v${VERSION}</span></b><a href="/">Aftaler</a><span class="small" style="margin-left:auto;color:#fff;opacity:.75">Kun læsning af regnskabsdata – der bogføres og importeres intet</span></header>
+<header><b>${NAVN} <span class="ver">v${VERSION}</span></b><a href="/">Aftaler</a><span class="small" style="margin-left:auto;color:#fff;opacity:.75">Import kun efter din bekræftelse – der bogføres aldrig</span></header>
 <main>${indhold}</main><script>${KLIENT}${script}</script></body></html>`;
 }
 
@@ -133,12 +133,18 @@ ${trin(2, 'Kunde og Uniconta-input')}
 ${trin(3, 'MappingKilde og momskoder')}
 ${trin(4, 'Klar i e-conomic?')}
 ${trin(5, 'Prøvekonvertering (skriver intet)', proeve)}
-${trin(6, 'Import til kassekladde', '<p class="small">Kommer i v0.4c: import via e-conomic med profilen Agent, efterkontrol og ImportHistorik. Der bogføres aldrig.</p>')}
+${trin(6, 'Import til kassekladde', `<p class="small">Importerer til kassekladden <b>'${esc(KLADDE)}'</b> med importprofilen Agent – præcis som EconAgent. <b>Kladden bogføres aldrig.</b> Først forberedes importen (alle kontroller, intet skrives). Derefter bekræfter du med aftalenummeret, Edge åbner og importerer, og alle linjer kontrolleres via API, før ImportHistorik opdateres.</p>
+<table><tr><td style="width:160px">Periode</td><td><div class="row"><input type="text" id="imFra" placeholder="fra, fx 010125" style="max-width:150px"><span class="small" id="imFraTekst"></span></div><div class="row" style="margin-top:4px"><input type="text" id="imTil" placeholder="til, fx 311225" style="max-width:150px"><span class="small" id="imTilTekst"></span></div><div class="small"><a href="#" id="imHent">Brug valgene fra prøvekonverteringen</a></div></td></tr>
+<tr><td>Omfang</td><td><select id="imOmfang" style="max-width:320px">${Object.entries(OMFANG).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></td></tr>
+<tr><td>Moms</td><td><select id="imMoms" style="max-width:320px"><option value="net">Netto</option><option value="gross">Brutto (momskoder i kladden)</option></select></td></tr></table>
+<div class="row" style="margin-top:8px"><button id="imForbered" disabled>Forbered import</button><span class="small">Skriver intet</span></div>
+<div id="imMsg"></div>`)}
 </div>${vaerktoejer}`, `
 const NR = ${JSON.stringify(String(nr))};
 const START = ${JSON.stringify({ token: !!status.token, harApp: !!status.harApp, harAgent: !!status.harAgent, kundenr: kunde.kundenr || '', kundemappe: kunde.kundemappe || '', aftaleMappe: kunde.aftaleMappe || '', input: kunde.input || '', stier: { input: kunde.input || '', output: kunde.output || '', work: kunde.work || '', aftale: kunde.aftaleMappe || '', mappingkilde: kunde.mappingFil || '' }, kundeFejl: kunde.fejl || '', mappingKilde: !!kunde.mappingKilde, rodMangler })};
 ${GUIDE_SCRIPT}
 ${PROEVE_SCRIPT}
+${IMPORT_SCRIPT}
 ${DIAGNOSE_SCRIPT}`);
 }
 
@@ -400,13 +406,14 @@ async function koerAlt() {
     if (!(await trin1())) return;
     if (!(await trin2())) return;
     document.getElementById('pkKnap').disabled = false;
+    document.getElementById('imForbered').disabled = false;
     trin3fil();
     await trin4();
     if (!START.mappingKilde) saet(3, 'err', 'MappingKilde mangler');
   } finally { KOERER = false; }
 }
 saet(5, 'ny'); document.getElementById('t5s').innerHTML = '<span class="small">Kør, når trin 1–2 er OK</span>';
-saet(6, 'graa'); document.getElementById('t6s').innerHTML = '<span class="small">Kommer i v0.4c</span>';
+saet(6, 'ny'); document.getElementById('t6s').innerHTML = '<span class="small">Når trin 1–4 er grønne</span>';
 const mkKnap = document.getElementById('mkKnap');
 if (mkKnap) mkKnap.onclick = async (e) => {
   const m = document.getElementById('diagMsg'); e.target.disabled = true;
@@ -467,6 +474,65 @@ document.getElementById('pkKnap').onclick = async (e) => {
   } catch (err) { besked(m, esc(err.message), 'err'); }
   e.target.disabled = false;
 };`;
+
+// Trin 6: import til kassekladde (v0.6.0)
+const IMPORT_SCRIPT = `
+const tjekImFra = datoFelt('imFra'), tjekImTil = datoFelt('imTil');
+document.getElementById('imHent').onclick = e => { e.preventDefault(); for (const [a, b] of [['pkFra', 'imFra'], ['pkTil', 'imTil'], ['pkOmfang', 'imOmfang'], ['pkMoms', 'imMoms']]) document.getElementById(b).value = document.getElementById(a).value; tjekImFra(); tjekImTil(); };
+const imValg = () => ({fra: document.getElementById('imFra').value, til: document.getElementById('imTil').value, omfang: document.getElementById('imOmfang').value, moms: document.getElementById('imMoms').value});
+let IMPLAN = null;
+function imResume(r) {
+  const x = r.resume || {};
+  return '<table style="margin-top:6px"><tr><td style="width:200px">Kilde</td><td>' + esc(x.kilde || '') + ' · periode ' + esc((x.periode && x.periode.from) || 'første dato') + ' til ' + esc((x.periode && x.periode.to) || 'sidste dato') + ' · ' + (x.moms === 'gross' ? 'Brutto' : 'Netto') + '</td></tr>' +
+    '<tr><td>Nye kladdelinjer</td><td><b>' + (x.linjer || 0) + '</b>' + (x.typer ? ': ' + Object.entries(x.typer).map(([t, n]) => esc(t) + ' ' + n).join(', ') : '') + '</td></tr>' +
+    '<tr><td>Debet / kredit</td><td>' + kr(x.debet || 0) + ' / ' + kr(x.kredit || 0) + '</td></tr>' +
+    (x.tidligereImporteret ? '<tr><td>Allerede importeret</td><td>' + x.tidligereImporteret + ' linjer springes over (ImportHistorik)</td></tr>' : '') +
+    (x.kladde ? '<tr><td>Kassekladde</td><td>' + esc(x.kladde.navn) + ' (nr. ' + esc(x.kladde.nummer) + '): ' + x.kladde.linjer + ' linjer nu</td></tr>' : '') + '</table>';
+}
+document.getElementById('imForbered').onclick = async (e) => {
+  const m = document.getElementById('imMsg');
+  if (!tjekImFra() || !tjekImTil()) { besked(m, 'Ret datoen først.', 'err'); return; }
+  e.target.disabled = true; IMPLAN = null; besked(m, '⏳ Forbereder import: konverterer og kontrollerer mod e-conomic … (skriver intet)');
+  try {
+    const r = await api('/api/aftale/' + NR + '/import-forbered', imValg());
+    if (!r.ok) { besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), 'Ret fejlen og forbered igen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
+    else if (r.intetNyt) { besked(m, '✅ Alle valgte poster er allerede importeret (ImportHistorik). Der er intet nyt at importere.' + imResume(r), 'ok'); }
+    else if (!r.klar) { besked(m, imResume(r) + pl('Importen kan ikke køre endnu:<ul style="margin:4px 0">' + r.blokeringer.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>', 'Ret manglerne (se trin 3 og 4), og tryk "Forbered import" igen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
+    else {
+      IMPLAN = {plan: r.plan, valg: r.valg};
+      besked(m, '<div class="ok" style="font-size:16px">KLAR TIL IMPORT</div>' + imResume(r) +
+        '<div class="pl gul" style="margin-top:10px"><div><span class="lbl">Bekræft</span><b>Skriv aftalenummer ' + esc(NR) + ' for at oprette ' + r.resume.linjer + ' kladdelinjer i \\'' + esc(r.resume.kladde.navn) + '\\'. Kladden bliver IKKE bogført.</b></div>' +
+        '<div class="row" style="margin-top:8px"><input type="text" id="imBekraeft" placeholder="aftalenummer" style="max-width:160px" autocomplete="off"><button id="imStart" disabled>Importér</button></div>' +
+        '<div class="small" style="margin-top:6px">Edge åbner på denne pc og logger ind som agentbrugeren. Beder e-conomic om en bekræftelse (2FA), skal du gøre det i Edge-vinduet.</div></div>', '');
+      const inp = document.getElementById('imBekraeft'), knap = document.getElementById('imStart');
+      inp.oninput = () => { knap.disabled = inp.value.trim() !== NR; };
+      knap.onclick = async (ev) => {
+        ev.stopPropagation(); knap.disabled = true; inp.disabled = true;
+        try { await api('/api/aftale/' + NR + '/import-start', {...IMPLAN.valg, plan: IMPLAN.plan, bekraeftelse: inp.value.trim()}); folgImport(); }
+        catch (err) { besked(m, esc(err.message), 'err'); }
+      };
+    }
+  } catch (err) { besked(m, esc(err.message), 'err'); }
+  e.target.disabled = false;
+};
+function folgImport() {
+  const m = document.getElementById('imMsg'); krop(6).style.display = '';
+  document.getElementById('imForbered').disabled = true;
+  const t = setInterval(async () => {
+    let s; try { s = await api('/api/aftale/' + NR + '/import-status', {}); } catch { return; }
+    if (s.ingen) { clearInterval(t); document.getElementById('imForbered').disabled = false; return; }
+    const logHtml = '<div class="log" style="max-height:260px;overflow:auto">' + esc(s.log.join('\\n')) + '</div>';
+    if (s.koerer) { besked(m, '⏳ Importen kører (' + s.sek + ' sek.) – luk ikke Edge-vinduet.' + logHtml, ''); saet(6, 'vent', 'importen kører'); return; }
+    clearInterval(t); document.getElementById('imForbered').disabled = false;
+    const r = s.resultat || {};
+    if (r.ok && r.importeret) { besked(m, '<div class="ok" style="font-size:16px">✅ IMPORT GENNEMFØRT OG VERIFICERET</div>' + imResume(r) + '<p>Alle linjer er kontrolleret via API og registreret i ImportHistorik. <b>Kladden er ikke bogført.</b> Gennemgå kladden i e-conomic.</p>' + filLinje('Log', s.logFil, '') + logHtml, ''); saet(6, 'ok', r.resume.linjer + ' linjer importeret'); }
+    else if (r.ok && r.intetNyt) { besked(m, 'Intet nyt at importere.', 'ok'); saet(6, 'ok'); }
+    else if (r.uafklaret) { besked(m, pl('Importen blev påbegyndt, men ikke verificeret: ' + esc(r.fejl), 'Kør IKKE importen igen. Se kladden i e-conomic, og kør "Efterkontrol af kladde" under Værktøjer. Uafklarede importforsøg kan endnu ikke afsluttes fra Convert (kommer i næste version).', aabnKnap('sti', 'Åbn loggen', s.logFil)) + logHtml, ''); saet(6, 'err', 'uafklaret importforsøg'); }
+    else { besked(m, pl(esc(r.fejl || 'Ukendt fejl').replace(/\\n/g, '<br>'), 'Intet er importeret. Ret fejlen og forbered igen.', aabnKnap('sti', 'Åbn loggen', s.logFil)) + logHtml, ''); saet(6, 'err', 'import stoppet'); }
+  }, 2000);
+}
+api('/api/aftale/' + NR + '/import-status', {}).then(s => { if (s && !s.ingen) folgImport(); }).catch(() => {});
+`;
 
 const DIAGNOSE_SCRIPT = `
 const ihKnap = document.getElementById('ihKnap');
