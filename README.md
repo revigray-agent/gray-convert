@@ -3,12 +3,14 @@
 Konverteringsmotor i GRAY Finans (Uniconta → e-conomic). Afløser EconAgent, som kører videre, indtil Convert kan det samme.
 Krav, beslutninger og status står i `PROJEKT.md`.
 
-## v0.1.0 – hvad kan den?
+## Hvad kan den? (v0.2.0)
 
 - Forside med valg af e-conomic-aftale.
 - Engangskopi af adgangen fra EconAgent: agentens login, AppSecretToken og alle verificerede aftaletokens. EconAgent ændres ikke.
 - Hent token med agentbrugeren (samme loginflow som EconAgent og GRAY Rapport).
 - Kontrol af aftalen mod e-conomic (`GET /self`) og visning af firmanavnet.
+- Kundenummer pr. aftale: indtastes første gang. Convert finder kundemappen `<klientdata>\<nr> <navn>` og opretter `GFinans\<aftale>\input`, `output` og `work`.
+- Læs Uniconta-input: Totalbackup-ZIP og ZIP med fysiske bilag fra `input`. Viser poster, periode, konti, debet/kredit og bilag. Bruger EconAgents egne moduler uændret (`econagent\`).
 
 Convert **læser kun**. Der importeres og bogføres intet. Den eneste ændring i e-conomic er, at "Hent token" kan give appen EconAgent adgang til en aftale, ligesom EconAgent selv gør.
 
@@ -47,6 +49,12 @@ En låsefil (`convert.laas`) sikrer, at Convert kun kører på én pc ad gangen.
 3. Åbn en aftale og klik **Kontrollér forbindelse og hent firmanavn**.
 
 Mangler en aftale et token, så åbn aftalen og klik **Hent token med agentbruger**. Edge åbnes på pc'en, og loginet kører som i EconAgent. Beder e-conomic om en bekræftelse, så gør det i Edge-vinduet.
+
+## Første gang: klientdata og kundenummer
+
+1. På forsiden under **Indstillinger**: angiv klientdata-mappen (fx `O:\klientdata`) og klik **Gem**.
+2. Åbn en aftale, skriv kundenummeret (fx `002`) og klik **Gem kundenummer**. Convert viser kundemappen, den har fundet.
+3. Læg Uniconta Totalbackup-ZIP og ZIP med fysiske bilag i aftalens `input`-mappe og klik **Læs Uniconta-input**.
 
 ## Sikkerhed
 

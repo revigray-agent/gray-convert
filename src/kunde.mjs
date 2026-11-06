@@ -1,0 +1,104 @@
+// GRAY Convert – kundenummer og kundemappe (B3, B11, B12, B23).
+// Kundenummeret indtastes første gang og gemmes i data/aftaler.json i programmappen (udelukket fra Git).
+// Kundemappen findes i klientdata-roden ud fra "<kundenr> <navn>". Ingen eller flere træf giver STOP.
+// Convert opretter aldrig kundemappen, kun GFinans\<aftalenummer> med input, output og work.
+import fs from 'node:fs';
+import path from 'node:path';
+import { PROGRAM } from './stier.mjs';
+import { aftaleNavn } from './economic.mjs';
+
+export const dataFil = () => process.env.GRAY_CONVERT_DATA || path.join(PROGRAM, 'data', 'aftaler.json');
+export const KUNDEFIL = 'GRAY-Convert-Kunde.json';
+const UNDERMAPPER = ['input', 'output', 'work'];
+
+// Kundenummer: kun cifre (foranstillede nuller bevares, fx 002)
+export function tjekKundenr(nr) {
+  const s = String(nr ?? '').trim();
+  if (!/^\d{1,9}$/.test(s)) throw new Error('Kundenummeret skal bestå af cifre, fx 002 eller 104.');
+  return s;
+}
+
+function laesData() {
+  try {
+    const d = JSON.parse(fs.readFileSync(dataFil(), 'utf8'));
+    return d && typeof d === 'object' && d.aftaler ? d : { version: 1, aftaler: {} };
+  } catch (e) {
+    if (e.code === 'ENOENT') return { version: 1, aftaler: {} };
+    throw new Error(`Filen med kundenumre (${dataFil()}) kan ikke læses. Den er ikke ændret.`);
+  }
+}
+
+function skrivData(d) {
+  fs.mkdirSync(path.dirname(dataFil()), { recursive: true });
+  const tmp = dataFil() + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(d, null, 2));
+  fs.renameSync(tmp, dataFil());
+}
+
+export function hentKundenr(aftale) {
+  aftaleNavn(aftale);
+  return laesData().aftaler[String(aftale)]?.kundenr || null;
+}
+
+export function alleKundenr() {
+  const a = laesData().aftaler;
+  return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v.kundenr]));
+}
+
+// Find præcis én mappe "<kundenr> <navn>" (eller præcis "<kundenr>") i klientdata-roden
+export function findKundemappe(rod, kundenr) {
+  const nr = tjekKundenr(kundenr);
+  const r = String(rod || '').trim();
+  if (!r) throw new Error('Klientdata-mappen er ikke angivet. Angiv den under Indstillinger på forsiden.');
+  let st;
+  try { st = fs.statSync(r); } catch { throw new Error(`Klientdata-mappen findes ikke: ${r}`); }
+  if (!st.isDirectory()) throw new Error(`Klientdata-stien er ikke en mappe: ${r}`);
+  const traef = fs.readdirSync(r, { withFileTypes: true })
+    .filter(e => e.isDirectory() && (e.name === nr || e.name.startsWith(nr + ' ')))
+    .map(e => e.name);
+  if (traef.length === 0) throw new Error(`STOP: Der findes ingen kundemappe for kundenummer ${nr} i ${r}. Mappen skal hedde "${nr} <navn>". Convert opretter ikke kundemapper.`);
+  if (traef.length > 1) throw new Error(`STOP: Kundenummer ${nr} passer på flere mapper i ${r}: ${traef.join(' | ')}. Ret mappenavnene, så nummeret er entydigt.`);
+  return path.join(r, traef[0]);
+}
+
+export function aftaleStier(kundemappe, aftale) {
+  aftaleNavn(aftale);
+  const aftaleMappe = path.join(kundemappe, 'GFinans', String(aftale));
+  return {
+    kundemappe, aftaleMappe,
+    input: path.join(aftaleMappe, 'input'),
+    output: path.join(aftaleMappe, 'output'),
+    work: path.join(aftaleMappe, 'work'),
+    kundefil: path.join(aftaleMappe, KUNDEFIL),
+  };
+}
+
+// Opretter kun GFinans\<aftale> og undermapperne – aldrig kundemappen (B12)
+export function opretAftaleMapper(stier) {
+  if (!fs.existsSync(stier.kundemappe)) throw new Error('STOP: Kundemappen findes ikke. Convert opretter ikke kundemapper.');
+  for (const d of [stier.aftaleMappe, ...UNDERMAPPER.map(u => stier[u])]) fs.mkdirSync(d, { recursive: true });
+}
+
+// Stier for en aftale med gemt kundenummer, eller null hvis kundenummeret ikke er gemt
+export function stierForAftale(aftale, rod) {
+  const kundenr = hentKundenr(aftale);
+  if (!kundenr) return null;
+  return { kundenr, ...aftaleStier(findKundemappe(rod, kundenr), aftale) };
+}
+
+// Gem kundenummer: kræver præcis én kundemappe. Opretter aftalemapperne og en lille kundefil i aftalemappen.
+export function gemKundenr(aftale, kundenr, rod) {
+  aftaleNavn(aftale);
+  const nr = tjekKundenr(kundenr);
+  const stier = aftaleStier(findKundemappe(rod, nr), aftale);
+  opretAftaleMapper(stier);
+  const d = laesData();
+  const foer = d.aftaler[String(aftale)];
+  d.aftaler[String(aftale)] = { kundenr: nr, gemt: new Date().toISOString(), ...(foer && foer.kundenr !== nr ? { tidligere: foer.kundenr } : {}) };
+  skrivData(d);
+  const kunde = { aftalenummer: String(aftale), kundenummer: nr, kundemappe: path.basename(stier.kundemappe), opdateret: new Date().toISOString(), program: 'GRAY Convert' };
+  const tmp = stier.kundefil + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(kunde, null, 2));
+  fs.renameSync(tmp, stier.kundefil);
+  return { kundenr: nr, ...stier };
+}

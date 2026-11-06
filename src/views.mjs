@@ -44,9 +44,9 @@ export function layout(titel, indhold, script = '') {
 <main>${indhold}</main><script>${KLIENT}${script}</script></body></html>`;
 }
 
-export function forside({ aftaler, status, indst }) {
+export function forside({ aftaler, kundenr = {}, status, indst }) {
   const liste = aftaler.length
-    ? `<table><thead><tr><th>Aftalenr.</th><th>Firma</th><th></th></tr></thead><tbody>${aftaler.map(nr => `<tr><td>${esc(nr)}</td><td class="small" data-firma="${esc(nr)}">ikke kontrolleret</td><td style="text-align:right"><a class="btn sec" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('')}</tbody></table>`
+    ? `<table><thead><tr><th>Aftalenr.</th><th>Kundenr.</th><th></th></tr></thead><tbody>${aftaler.map(nr => `<tr><td>${esc(nr)}</td><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">ikke angivet</span>'}</td><td style="text-align:right"><a class="btn sec" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('')}</tbody></table>`
     : '<p class="small">Ingen aftaler med token endnu. Hent adgangen fra EconAgent, eller åbn en aftale og hent token med agentbrugeren.</p>';
   const s = (b, ja, nej) => b ? `<span class="ok">${ja}</span>` : `<span class="err">${nej}</span>`;
   return layout('Aftaler', `<h1>Aftaler</h1><p class="sub">Vælg en e-conomic-aftale. Convert kontrollerer aftalen og henter firmanavnet med agentens eksisterende adgang.</p>
@@ -61,11 +61,21 @@ export function forside({ aftaler, status, indst }) {
 <p class="small" style="margin-top:12px">Engangskopi fra EconAgent: login, AppSecretToken og alle verificerede aftaletokens. Hvert token kontrolleres mod e-conomic, før det gemmes. EconAgent ændres ikke.</p>
 <div class="row"><input type="text" id="eaMappe" value="${esc(indst.econagentMappe)}" placeholder="EconAgent-mappe, fx O:\\EconAgent" style="flex:1;min-width:220px"><button id="migrer">Hent adgang fra EconAgent</button></div>
 <div id="migMsg"></div></div>
+<div class="panel"><h2>Indstillinger</h2>
+<p class="small">Klientdata-mappen indeholder kundemapperne "&lt;kundenr&gt; &lt;navn&gt;". Convert lægger aftalens filer i &lt;kundemappe&gt;\GFinans\&lt;aftalenummer&gt;.</p>
+<div class="row"><input type="text" id="rod" value="${esc(indst.klientdataRod)}" placeholder="Klientdata-mappe, fx O:\\klientdata" style="flex:1;min-width:220px"><button id="gemRod">Gem</button></div>
+<div id="rodMsg"></div></div>
 </div>`, `
 document.getElementById('aabn').onclick = () => {
   const nr = document.getElementById('nr').value.trim();
   if (!/^[1-9]\\d{0,11}$/.test(nr)) return besked(document.getElementById('valgMsg'), 'Aftalenummeret skal være et positivt heltal uden foranstillede nuller.', 'err');
   location.href = '/aftale/' + nr;
+};
+document.getElementById('gemRod').onclick = async (e) => {
+  const msg = document.getElementById('rodMsg'); e.target.disabled = true;
+  try { const r = await api('/api/indstillinger', {klientdataRod: document.getElementById('rod').value}); besked(msg, 'Gemt: ' + esc(r.klientdataRod || '(tom)'), 'ok'); }
+  catch (err) { besked(msg, esc(err.message), 'err'); }
+  e.target.disabled = false;
 };
 document.getElementById('migrer').onclick = async (e) => {
   const knap = e.target, msg = document.getElementById('migMsg');
@@ -82,7 +92,8 @@ document.getElementById('migrer').onclick = async (e) => {
 };`);
 }
 
-export function aftaleSide({ nr, status }) {
+export function aftaleSide({ nr, status, kunde = { kundenr: null }, indst = {} }) {
+  const kundePanel = kundeHtml(kunde, indst);
   return layout(`Aftale ${nr}`, `<h1>Aftale ${esc(nr)}</h1><p class="sub"><a href="/">← Aftaler</a></p>
 <div class="grid"><div class="panel"><h2>Forbindelse</h2>
 <table><tr><td style="width:160px">Aftalenummer</td><td><b>${esc(nr)}</b></td></tr>
@@ -92,6 +103,7 @@ export function aftaleSide({ nr, status }) {
 <button class="sec" id="hent" ${status.harApp && status.harAgent ? '' : 'disabled'}>${status.token ? 'Hent nyt token' : 'Hent token med agentbruger'}</button></div>
 ${status.harApp && status.harAgent ? '' : '<p class="small">Agentens login eller AppSecretToken mangler. Hent adgangen fra EconAgent på forsiden.</p>'}
 <div id="msg"></div><div id="log" class="log"></div></div>
+${kundePanel}
 <div class="panel"><h2>Hvad sker der?</h2><p class="small"><b>Kontrollér</b> spørger e-conomic (GET /self), hvilken aftale tokenet hører til. Passer aftalenummeret ikke præcist, stopper Convert.</p>
 <p class="small"><b>Hent token</b> åbner Edge på denne pc og logger ind som agentbrugeren, præcis som EconAgent gør. Giver appen EconAgent adgang til aftalen, hvis den ikke har det. Beder e-conomic om en bekræftelse, skal du gøre det i Edge-vinduet.</p></div></div>`, `
 const NR = ${JSON.stringify(String(nr))};
@@ -120,5 +132,52 @@ document.getElementById('hent').onclick = async (e) => {
       besked(msg, 'Tokenet er kontrolleret mod e-conomic og gemt.', 'ok');
     } else besked(msg, esc(s.fejl || 'Ukendt fejl'), 'err');
   }, 1500);
-};`);
+};
+${KUNDE_SCRIPT}`);
 }
+
+// Kunde og input (v0.2): kundenummer indtastes første gang (B23), kundemappen findes i klientdata-mappen (B11)
+function kundeHtml(kunde, indst) {
+  const rodMangler = !String(indst.klientdataRod || '').trim();
+  const status = kunde.fejl ? `<div class="msg err">${esc(kunde.fejl)}</div>`
+    : kunde.kundemappe ? `<table><tr><td style="width:160px">Kundemappe</td><td>${esc(kunde.kundemappe)}</td></tr><tr><td>Aftalemappe</td><td>${esc(kunde.aftaleMappe)}</td></tr><tr><td>Input</td><td>${esc(kunde.input)}</td></tr></table>`
+    : '';
+  return `<div class="panel"><h2>Kunde og input</h2>
+${rodMangler ? '<div class="msg err">Klientdata-mappen er ikke angivet. Angiv den under Indstillinger på <a href="/">forsiden</a>.</div>' : ''}
+<div class="row"><label for="kundenr" style="width:160px">Kundenr. hos REVI-GRAY</label><input type="text" id="kundenr" value="${esc(kunde.kundenr || '')}" placeholder="fx 002" inputmode="numeric" style="max-width:120px"><button id="gemKunde" ${rodMangler ? 'disabled' : ''}>Gem kundenummer</button></div>
+<div id="kundeMsg">${status}</div>
+<div class="row" style="margin-top:12px"><button id="laesInput" ${kunde.kundemappe ? '' : 'disabled'}>Læs Uniconta-input</button><span class="small">Læser kun filerne i input-mappen. Intet sendes til e-conomic.</span></div>
+<div id="inputMsg"></div></div>`;
+}
+
+const KUNDE_SCRIPT = `
+const kr = n => Number(n).toLocaleString('da-DK', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+document.getElementById('gemKunde').onclick = async (e) => {
+  const m = document.getElementById('kundeMsg'); e.target.disabled = true;
+  try {
+    const r = await api('/api/aftale/' + NR + '/kunde', {kundenr: document.getElementById('kundenr').value});
+    besked(m, 'Gemt. Kundemappe: <b>' + esc(r.kundemappe) + '</b><br>Aftalemappe: ' + esc(r.aftaleMappe) + ' (input, output og work er klar).', 'ok');
+    document.getElementById('laesInput').disabled = false;
+  } catch (err) { besked(m, esc(err.message), 'err'); }
+  e.target.disabled = false;
+};
+document.getElementById('laesInput').onclick = async (e) => {
+  const m = document.getElementById('inputMsg'); e.target.disabled = true; besked(m, 'Læser input …');
+  try {
+    const r = await api('/api/aftale/' + NR + '/input', {});
+    const f = r.finans, aar = Object.entries(f.pr_aar).map(([y, n]) => esc(y) + ': ' + n).join(', ');
+    const diff = Math.abs(f.difference) < 0.005 ? '<span class="ok">0,00</span>' : '<span class="err">' + kr(f.difference) + '</span>';
+    let h = '<table>' +
+      '<tr><td style="width:160px">Totalbackup</td><td>' + esc(r.totalbackup) + '</td></tr>' +
+      '<tr><td>Firma i Uniconta</td><td>' + esc(r.firmaUniconta || '(ikke angivet)') + '</td></tr>' +
+      '<tr><td>Finansposter</td><td>' + f.poster + ' poster, ' + f.bilag + ' bilag, ' + f.konti + ' konti</td></tr>' +
+      '<tr><td>Periode</td><td>' + esc(f.fra || '?') + ' til ' + esc(f.til || '?') + (aar ? ' <span class="small">(' + aar + ')</span>' : '') + '</td></tr>' +
+      '<tr><td>Debet / kredit</td><td>' + kr(f.debet) + ' / ' + kr(f.kredit) + '</td></tr>' +
+      '<tr><td>Difference</td><td>' + diff + '</td></tr>' +
+      (f.ugyldigeDatoer ? '<tr><td>Ugyldige datoer</td><td class="err">' + f.ugyldigeDatoer + '</td></tr>' : '') +
+      '<tr><td>Fysiske bilag</td><td>' + (r.bilag ? esc(r.bilag.fil) + ': ' + (r.bilag.antal === null ? esc(r.bilag.bemaerkning) : r.bilag.antal + ' filer (' + Object.entries(r.bilag.typer).map(([t, n]) => esc(t) + ': ' + n).join(', ') + ')') : '<span class="warn">Ingen bilags-ZIP i input</span>') + '</td></tr>' +
+      '</table><div class="small" style="margin-top:6px">Filer i input: ' + r.filer.map(x => esc(x.navn)).join(', ') + '. Arbejdsfil: ' + esc(f.arbejdsfil) + '.</div>';
+    besked(m, h, 'ok');
+  } catch (err) { besked(m, esc(err.message), 'err'); }
+  e.target.disabled = false;
+};`;

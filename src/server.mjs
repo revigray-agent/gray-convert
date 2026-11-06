@@ -1,11 +1,14 @@
 // GRAY Convert – webserver (node:http). Lytter kun på denne maskine (127.0.0.1) i v0.1 (B19).
 // Start: node src/server.mjs   (port 3071, kan ændres med PORT)
+import fs from 'node:fs';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import * as E from './economic.mjs';
 import * as I from './indstillinger.mjs';
 import * as L from './laas.mjs';
 import { migrerFraEconAgent } from './migrer.mjs';
+import * as K from './kunde.mjs';
+import { laesInput } from './input.mjs';
 import { NAVN, VERSION, laasFil } from './stier.mjs';
 import { forside, aftaleSide } from './views.mjs';
 
@@ -40,6 +43,14 @@ function lokal(req, port) {
   return true;
 }
 
+// Kundenummer og stier for aftalesiden. Fejl (fx manglende kundemappe) vises på siden i stedet for at stoppe den.
+function kundeInfo(nr) {
+  const kundenr = K.hentKundenr(nr);
+  if (!kundenr) return { kundenr: null };
+  try { return { kundenr, ...K.stierForAftale(nr, I.hent().klientdataRod) }; }
+  catch (e) { return { kundenr, fejl: e.message }; }
+}
+
 export function lavServer({ port }) {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -47,11 +58,11 @@ export function lavServer({ port }) {
     try {
       if (!lokal(req, port)) return svar(res, 403, 'text/plain; charset=utf-8', 'Kun adgang fra denne maskine.');
       if (req.method === 'GET' && p === '/') {
-        return html(res, forside({ aftaler: E.kendteAftaler(), status: E.status(), indst: I.hent() }));
+        return html(res, forside({ aftaler: E.kendteAftaler(), kundenr: K.alleKundenr(), status: E.status(), indst: I.hent() }));
       }
       let m;
       if (req.method === 'GET' && (m = /^\/aftale\/([1-9]\d{0,11})$/.exec(p))) {
-        return html(res, aftaleSide({ nr: m[1], status: E.status(m[1]) }));
+        return html(res, aftaleSide({ nr: m[1], status: E.status(m[1]), kunde: kundeInfo(m[1]), indst: I.hent() }));
       }
       if (req.method === 'GET' && p === '/api/status') return json(res, 200, { navn: NAVN, version: VERSION });
       if (req.method === 'GET' && p === '/api/hent-token/status') return json(res, 200, E.hentTokenStatus());
@@ -63,6 +74,23 @@ export function lavServer({ port }) {
         await laesJson(req);
         E.startHentToken(m[1]);
         return json(res, 202, { startet: true });
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/kunde$/.exec(p))) {
+        const b = await laesJson(req);
+        const r = K.gemKundenr(m[1], b.kundenr, I.hent().klientdataRod);
+        return json(res, 200, { kundenr: r.kundenr, kundemappe: r.kundemappe, aftaleMappe: r.aftaleMappe });
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/input$/.exec(p))) {
+        await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        return json(res, 200, laesInput(st));
+      }
+      if (req.method === 'POST' && p === '/api/indstillinger') {
+        const b = await laesJson(req);
+        const rod = String(b.klientdataRod || '').trim();
+        if (rod) { let st; try { st = fs.statSync(rod); } catch { throw new Error(`Mappen findes ikke: ${rod}`); } if (!st.isDirectory()) throw new Error(`Stien er ikke en mappe: ${rod}`); }
+        return json(res, 200, I.gem({ klientdataRod: rod }));
       }
       if (req.method === 'POST' && p === '/api/migrer') {
         const b = await laesJson(req);

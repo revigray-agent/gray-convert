@@ -1,3 +1,4 @@
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
 * text=auto
+econagent/** -text
