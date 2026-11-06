@@ -1,0 +1,21 @@
+# Aldrig i Git: hemmeligheder, lokale indstillinger, kundedata, logs og midlertidige filer
+secrets/
+config/indstillinger.json
+node_modules/
+node/
+data/
+_tmp/
+*.lock
+*.laas
+*.log
+.env
+.env.*
+*.key
+*.pem
+*.csv
+*.xlsx
+*.xls
+*.zip
+*.pdf
+*.json.tmp
+test/lokal/

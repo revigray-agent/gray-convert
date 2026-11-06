@@ -1,0 +1,12 @@
+{
+  "appName": "EconAgent",
+  "appPublicToken": "hrGnPiZo1ORjIIjd3WGDEUEOeySQA86EOVtUUDVcLzo",
+  "adminCentralUrl": "https://secure.e-conomic.com/admin/central",
+  "installationUrl": "https://secure.e-conomic.com/secure/api1/requestaccess.aspx?appPublicToken=hrGnPiZo1ORjIIjd3WGDEUEOeySQA86EOVtUUDVcLzo",
+  "apiBaseUrl": "https://restapi.e-conomic.com",
+  "loginWaitMinutes": 10,
+  "adminReadyTimeoutSeconds": 120,
+  "agreementReadyTimeoutSeconds": 120,
+  "postLoginQuietSeconds": 5,
+  "postAgreementClickQuietSeconds": 5
+}

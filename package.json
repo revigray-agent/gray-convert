@@ -1,0 +1,18 @@
+{
+  "name": "gray-convert",
+  "version": "0.1.0",
+  "description": "GRAY Convert – konverteringsmotor i GRAY Finans (Uniconta til e-conomic). Afløser EconAgent. REVI-GRAY, intern brug.",
+  "private": true,
+  "type": "module",
+  "main": "src/server.mjs",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "playwright-core": "1.55.0"
+  }
+}

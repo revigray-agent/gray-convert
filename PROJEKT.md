@@ -1,0 +1,173 @@
+# GRAY Convert – PROJEKT.md
+
+Gældende kilde til krav, beslutninger, status, kendte fejl og seneste fungerende version (jf. projektinstruksen).
+
+## 0. Status
+| Version | Dato | Indhold | Testet |
+|---|---|---|---|
+| **v0.1.0** | 6.11.2026 | Forside med aftalevalg. Engangskopi af adgangen fra EconAgent (login, AppSecretToken, aftaletokens). Hent token med agentbrugeren (EconAgents loginflow). Kontrol mod `GET /self` og visning af firmanavn. Krypteret lager og låsefil som GRAY Rapport. **Ingen skrivning til regnskabsdata.** Eneste ændring i e-conomic: "Hent token" kan give appen EconAgent adgang til en aftale, præcis som EconAgent gør. | 11 automatiske tests bestået (Linux, falsk e-conomic). **Ikke testet på Windows, mod rigtig e-conomic eller med EconAgents PowerShell-scripts.** |
+
+**Seneste fungerende version:** ingen endnu. v0.1.0 er først godkendt, når den er afprøvet på Windows mod testaftale 2471807.
+
+**Kendte fejl:** ingen kendte i Convert. Om EconAgent 2.6.8, se afsnit 4a.
+
+**Næste skridt:** Afprøv v0.1.0 (se README). Derefter: kundemappe (B11–B12), Uniconta-input og kontrol/dashboard (kun læsning).
+
+## 1. Grundlag
+
+| Kilde | Læst? | Bemærkning |
+|---|---|---|
+| GitHub `revigray-agent/EconAgent`, `main` @ `442b3df` | Ja | = **EconAgent v2.6.3** (6.10.2026). 90 filer. |
+| GitHub `revigray-agent/EconAgent`, gren `version/2.6.8` @ `4aebf63` | Ja | = **EconAgent v2.6.8**, overført byte for byte fra den installerede version, inkl. `EconAgent-Convert.xlsx` og `Importformat-Master.json`. Ingen tag, da testene ikke er godkendt. |
+| Overdragelse v0.8 (Docker-webspor) | Ja | Kun dokumentation, ingen kode. |
+| GitHub `revigray-agent/regatt`, `main` @ `0018b70` | Ja | = **GRAY Rapport v0.14.3** (5.11.2026). |
+
+**Konsekvens:** Afsnit 4–6 er skrevet ud fra v2.6.3. Ændringerne i 2.6.8 står i afsnit 4a. 2.6.8 er grundlaget for Convert.
+
+## 2. Formål
+GRAY Convert er konverteringsmotoren i GRAY Finans (Uniconta → e-conomic: finans, reskontro, stamdata-filer og fysiske bilag), lavet som en lokal webapp. Convert afløser EconAgent, som kører videre, indtil Convert kan det samme.
+
+## 3. Arkitektur (følger GRAY Rapport)
+- **Standalone på Windows, uden Docker.** Hele login- og tokenflowet i EconAgent kører allerede på Windows (Edge + PowerShell + Playwright). GRAY Rapport har allerede kopieret det flow (`src/economic-browser.mjs`).
+- **Driftsmodel som GRAY Rapport v0.11–v0.14:**
+  - Programmet kører på én Windows-maskine ad gangen, direkte fra `F:\Convert` (B20).
+  - Som standard lytter det kun på maskinen selv (`127.0.0.1`).
+  - Slås **Netværk** til i Programindstillinger, kan andre pc'er bruge det i browseren. Login med egne brugere kræves så.
+  - En låsefil sikrer, at programmet kun kører ét sted ad gangen (som `src/laas.js` i Rapport).
+- **Pakke og drift som Rapport:**
+  - `drift\lav-zip.cmd` laver en ren pakke uden kundedata.
+  - `drift\lav-flytbar.cmd` lægger Node i programmappen.
+  - Genveje, autostart og Start/Stop/Genstart.
+  - `gem-github.ps1` committer og pusher, når testene er godkendt.
+- Egen port (forslag 3071; Rapport bruger 3070).
+- Brugermodul: genbrug Rapports model (`src/bruger.js`), så et senere fælles GRAY Finans-brugermodul ikke blokeres.
+- Krav til maskinen: Windows, PowerShell 5.1, Microsoft Edge og Excel.
+- Ingen faste stier i programmet. Datarod og andre stier står i Programindstillinger.
+- Browserprofilen til Edge ligger lokalt på hver pc (`%LOCALAPPDATA%\GRAY\Convert\browser`, én profil til agentbrugeren som i GRAY Rapport).
+- Teknisk: EconAgents genbrugte moduler er ESM (`.mjs`), og Rapport er CommonJS. Forslag: Convert skrives i ESM, så EconAgent-koden kan genbruges uændret. Rapports løsninger kopieres og tilpasses.
+
+## 4. Det, der virker i EconAgent og skal med
+
+| # | Funktion | Filer i v2.6.3 | Bemærkning |
+|---|---|---|---|
+| 1 | Aftalevalg, aftalemapper (`input`/`work`/`output`, MappingKilde, ImportHistorik) | `src/paths.mjs`, `src/agent-data.mjs` | Mappestrukturen skal afklares (se spørgsmål 3). |
+| 2 | Login som agentbruger, hentning af AgreementGrantToken, `/self`-kontrol | `src/auth.mjs`, `core/browser-auth.mjs`, `core/economic-api.mjs`, `auth/*.ps1` | Genbruges uændret. Det er kernen i "agenten tilgår selv e-conomic". |
+| 3 | Krypteret lager (app-token, login, token pr. aftale) | `auth/Portable-SecretCommon.ps1` m.fl. | Format: `secrets\auth.portable.json`, `secrets\agreements\<aftale>.portable.json`, `secrets\portable.key`. Læser også gamle DPAPI-filer. |
+| 4 | Uniconta-indlæsning (Totalbackup-ZIP, GLTrans, reskontro) | `UnicontaImport/uniconta-parser.mjs`, `reskontro-converter.mjs`, `src/zip-read.mjs` | |
+| 5 | NETTO/BRUTTO, momsmapping (EUv→IVEU, EUy→IYEU, U→U25, I→I25) | `UnicontaImport/gross-vat.mjs` | |
+| 6 | Dashboard/kontrol før import | `src/conversion-dashboard.mjs`, `UnicontaImport/Export-PreviewWorkbook.ps1` | Kontrollogikken genbruges. Visningen flyttes til web. |
+| 7 | MappingKilde og gemte mappings (konti, betalingsbetingelser) | `src/mapping-store.mjs`, `src/import-dashboard-mappings.mjs`, `Update-MappingWorkbook.ps1` | |
+| 8 | Stamdata-importfiler (kunder, leverandører, kontakter, kontoplan) | `src/masterdata-export.mjs` | Laver kun filer. Ingen skrivning til e-conomic. |
+| 9 | Finansimport til kladde (stop hvis profilen ikke er **Agent**, eller hvis kladden ikke er tom) | `src/uniconta-import.mjs`, `core/economic-ui-import.mjs` | |
+| 10 | Efterkontrol af kladden via API | `src/journal-verification.mjs` | |
+| 11 | ImportHistorik og tilbagekaldelse af periode | `src/import-history.mjs`, `src/uniconta-import.mjs` | Tilbagekaldelse ændrer kun historikken, intet i e-conomic. |
+| 12 | Bilagsmotor (deterministisk match, idempotens, checkpoints, Bilagsrapport.xlsx) | `core/bilag-v098/*`, `src/uniconta-attachments.mjs` | Er markeret som beskyttet (`tests/fixtures/protected-engine-sha256.json`). Ændres ikke. |
+| 13 | STATUS.txt, oprydning, lokal kontrol uden e-conomic | `src/status-report.mjs`, `src/cleanup.mjs`, `src/offline-check.mjs` | |
+| 14 | Testsuite (9 testfiler) | `tests/*` | Jeg har ikke kørt den. Ifølge versionsloggen var den grøn på v2.6.3. |
+
+## 4a. Ændringer fra 2.6.3 til 2.6.8 (kodesammenligning, linjeskift ignoreret)
+**Uændret:**
+- Login og token: `auth\*.ps1` og `auth.mjs`. `browser-auth.mjs` har kun fået en ny vinduesstørrelse.
+- Bilagsmotoren (`core\bilag-v098\*`).
+- Bilag via Documents API og plan B.
+
+**Nyt og ændret:**
+| Område | Hvad | Filer |
+|---|---|---|
+| Fælles standarddefinitioner | `EconStamdata\EconAgent-Convert.xlsx` er nu den **eneste** kilde til kontotyper, nøgletalskoder, kontotype- og nøgletalsmapping og standardkontoplan. Manglende faner giver STOP. | `src/convert-master.mjs`, `account-type-master.mjs`, `master-status.mjs` |
+| Importprofil Agent | Kolonnemappingen læses nu fra `EconStamdata\Importformat-Master.json` (skemaversion 2), ikke fra koden. Momskode er altid mappet til kolonne 10 (tom ved NETTO). Import-CSV'en valideres mod masteren før upload. | `src/import-master.mjs`, `core/economic-ui-import.mjs` |
+| Omfang og valuta | Valg mellem "Finans + debitorer + kreditorer" og "Kun finans". Kun DKK. Supplering er udtrykkelige, balancerede omposteringer, der aldrig sletter noget. | `conversion-options.mjs`, `conversion-plan.mjs`, `conversion-scope.mjs`, `conversion-engine.mjs` |
+| Supplerende import | Import til en kladde, der ikke er tom, er tilladt for rækker markeret som SUPPLERING. Eksisterende linjer kontrolleres mod historikken. Andre imports kræver stadig en tom kladde. | `supplement-guard.mjs`, `journal-import-flow.mjs` |
+| Finans fra Totalbackup | Finans-CSV dannes internt fra Totalbackup-ZIP'en (ingen separat finansfil). | `UnicontaImport/backup-finance.mjs` |
+| Reskontro | Deterministisk debitor/kreditor-konvertering og afstemning mod samlekonti. | `reskontro-hf1.mjs`, `reskontro-hf2.mjs`, `reskontro-coverage.mjs` |
+| Kontoplan og moms | Kontoplan vælges ud fra faktiske bevægelser. Live momskoder fra e-conomic har forrang. | `account-selection.mjs`, `vat-policy.mjs` |
+| C5 | Moduler findes (`C5Import\src\*`), men er på pause. | – |
+| Bekræftelser | Aftalenummeret skrives (uden "JA") for at bekræfte. | `uniconta-import.mjs` |
+
+**Teststatus 2.6.8 (Linux, 6.11.2026, alle filer på plads): 91 bestået, 13 fejlet, 5 sprunget over (109 i alt)**
+Fejlene er uoverensstemmelser i selve 2.6.8, ikke manglende filer:
+- **Versionsnummer:** `START-ECONAGENT.cmd` viser stadig "EconAgent v2.6.3" (test 109).
+- **Beskyttet hash:** `core\economic-ui-import.mjs` er ændret i 2.6.8, men den gemte kontrolværdi er ikke opdateret (test 27).
+- **Bekræftelse:** Testen forventer "JA <aftale>", mens koden nu kun beder om aftalenummeret (test 38).
+- **Reskontro og Totalbackup:** HF2-reglen stopper på testdataene ("Kildekonto 6830 afviger fra samlekonto for Debitor 2"). Det påvirker baseline-sammenligningen af de 2.707 linjer, dashboard- og kontoplantests samt API-efterkontrollen (test 34–36, 85, 89–91, 93).
+- **Moms og testdata:** `vat.test.mjs` og testen "fixtures indeholder ingen kundedata" (test 95) fejler. Årsagen er ikke undersøgt.
+- **Vurdering:** Koden i 2.6.8 er udviklet videre (HF2, supplering, importmaster), mens testene og testdataene ikke er fulgt med. Det skal afklares, før Convert overtager logikken, især reskontrodelen.
+
+## 5. Det, der ikke skal med
+- **Konsolmenuen** (`econagent-menu.mjs`, `console-ui.mjs`, `history-menu.mjs`, `date-input.mjs`) og de fleste `START-*.cmd`. De erstattes af web-UI. Logikken bag menupunkterne genbruges.
+- **`setup/Copy-BaselineAccess.ps1`.** Den kopierer secrets fra `..\EconAgent` og forudsætter en fast relativ placering. Den erstattes af en aftalt engangsmigrering.
+- **`expectedAgreement: 2460110`** hårdkodet i `config/settings.json`. Aftalen vælges altid aktivt.
+- **Docker v0.8-sporet**: compose, `forbind-e-conomic.sh` med manuel tokenindtastning, `DEV_NO_LOGIN` og secrets-mount. Videreføres ikke.
+- **C5** (på pause; modulerne findes i 2.6.8, men tages ikke med i Convert v1).
+- Testdata og fixtures med kundedata.
+
+## 6. e-conomic: API eller Playwright
+
+| Handling | Metode | Læs/skriv | Fil |
+|---|---|---|---|
+| Login i Admin Central og valg af aftale | Playwright (Edge, fast browserprofil) | – | `core/browser-auth.mjs` |
+| Godkend app på aftale og hent AgreementGrantToken | Playwright | **Skriver** (giver appen adgang) | `core/browser-auth.mjs` |
+| `GET /self` (kontrol af aftalenummer) | REST | Læs | `core/economic-api.mjs` |
+| Konti, regnskabsår, kladder, kunder, leverandører, grupper, betalingsbetingelser, momskoder | REST GET | Læs | `src/uniconta-import.mjs` |
+| Kladdeposter og bilag før og efter import | REST GET `/journals/{n}/entries`, `/vouchers` | Læs | `src/uniconta-import.mjs`, `runner.mjs` |
+| Bogførte poster pr. regnskabsår (kontrol ved tilbagekaldelse) | REST GET | Læs | `src/uniconta-import.mjs` |
+| **Finansimport til kladde** (CSV-upload, profil Agent, kolonnemapping, "Importer") | **Playwright** | **Skriver** | `core/economic-ui-import.mjs` |
+| **Bilag, plan A**: `POST AttachedDocuments` (Documents API v4.0.1, med Idempotency-Key) | **REST** | **Skriver** | `core/bilag-v098/documents.mjs` |
+| **Bilag, plan B** (kun ved `LicenseIsReadOnly`): upload i kladden med backend-bekræftelse | **Playwright** | **Skriver** | `core/bilag-v098/planb.mjs` |
+| Kontrol af tilknyttede bilag | REST GET (Documents API) | Læs | `documents.mjs` |
+| Stamdata (konti, kunder, leverandører) | Ingen. Der laves kun importfiler. | – | `masterdata-export.mjs` |
+| Bogføring | Ingen | – | – |
+
+Den eneste skrivning via REST-API er altså bilag. Finansimporten sker i brugerfladen.
+
+## 7. Observationer, som kræver beslutning
+1. **Browserprofilen ligger i dag på O:.** Den ligger i `AgentData\<aftale>\work\edge-agent-profile`, som synkroniseres via Synology Drive. Projektreglen siger lokalt på maskinen. Forslag: `%LOCALAPPDATA%\GRAY\Convert\browser\<aftale>`.
+2. **Nøglen ligger ved siden af de krypterede filer.** `portable.key` ligger i samme `secrets`-mappe. Alle, der kan læse mappen, kan altså dekryptere. Det opfylder formelt "krypteret", men beskyttelsen er reelt lav.
+3. **Mappestrukturen er ikke ens i kilderne.** v2.6.3 bruger `<installation>\AgentData\<aftale>`, mens overdragelsen siger `O:\Agent\EconAgent\<aftale>` uden `AgentData`.
+4. **Edge-stien er hårdkodet** (`C:\Program Files...\msedge.exe`). Det er acceptabelt på Windows, men skal stå som maskinkrav.
+
+## 8. Åbne spørgsmål fra udkast 1 (alle besvaret – se afsnit 9)
+1. **2.6.8:** Må jeg læse `O:\EconAgent`? Ellers kan du skubbe 2.6.8 til GitHub. Jeg skal sammenligne med 2.6.3, før noget genbruges.
+2. **GRAY Rapport:** Giv adgang til `regatt` på GitHub eller til mappen `O:\GFinans\Rapport`.
+3. **Kundedata:** Skal Convert bruge de samme aftalemapper som EconAgent, eller egne? Samme mapper giver risiko for, at begge programmer skriver i samme ImportHistorik. Mit forslag er egne mapper og en skrivebeskyttet læsning af EconAgents historik.
+4. **Secrets:** Mit forslag er, at Convert kopierer EconAgents app-token, login og aftaletokens én gang til sit eget lokale lager. Så røres EconAgent ikke. Er det OK?
+5. **Kryptering:** Portable nøgle (virker på flere maskiner, svag beskyttelse) eller Windows DPAPI (bundet til din Windows-bruger, stærkere, men skal sættes op pr. maskine)? Jeg anbefaler DPAPI, fordi browserprofilen alligevel er lokal pr. maskine.
+6. **Finansimport:** Skal den fortsætte via brugerfladen som i dag? Jeg anbefaler ja til v1 og at vurdere REST senere som en separat forbedring.
+7. **Testaftale:** Hvilken aftale? `settings.json` siger 2460110, overdragelsen nævner 2465930.
+8. **Docker v0.8 på NAS'en:** Skal den blot stå urørt? Det anbefaler jeg. Sletning tager vi stilling til senere.
+9. **Excel:** Er det OK, at Convert kræver Excel på maskinen? Alternativet er at skrive arbejdsbøger direkte fra Node. Det betyder ny kode i noget, der virker i dag.
+10. **GitHub-repo `gray-convert`:** Det findes ikke i den adgang, jeg har. Skal det oprettes, og findes `F:\Convert` allerede?
+
+## 9. Beslutninger (6.11.2026)
+
+| # | Emne | Beslutning |
+|---|---|---|
+| B1 | EconAgent 2.6.8 | Lagt på GitHub-grenen `version/2.6.8` (6.11.2026). 2.6.8 er grundlaget for Convert. `main` er uændret (v2.6.3). |
+| B2 | GRAY Rapport | Claude får adgang via GitHub (`revigray-agent/regatt`). |
+| B3 | Kundedata | `O:\klientdata\<kunde>\GFinans\<aftalenummer>\` med `input\`, `output\` og `work\` (samme opbygning som EconAgent). `MappingKilde-<aftale>.xlsx`, `ImportHistorik-<aftale>.json` og kundeoplysninger ligger direkte i aftalemappen. Datarod (`O:\klientdata`) står i konfigurationen og er ikke hårdkodet. |
+| B4 | Secrets | Convert kopierer én gang EconAgents app-token, agentlogin og aftaletokens til sit eget lokale lager. EconAgent røres ikke. |
+| B5 | Kryptering | Som GRAY Rapport (`src/hemmelig.js`): AES-256-GCM med en nøgle i `secrets` i programmappen `F:\Convert`, uden PowerShell. `secrets` må aldrig ligge på O: eller i Git. Er forsvarligt, så længe kun Jesper har adgang til sharet `gfinans` (se B21). |
+| B6 | Finansimport | Fortsætter via brugerfladen (Playwright) som i EconAgent. REST vurderes senere som en separat forbedring. Web-UI laves i samme stil som GRAY Rapport. |
+| B7 | Docker v0.8 på NAS | Står urørt. Sletning besluttes senere. |
+| B8 | Excel | Excel er et krav på maskinen. Excel-COM-scripts genbruges uændret. |
+| B9 | GitHub | `revigray-agent/gray-convert` oprettes (privat). |
+| B10 | Udviklingsmappe | `F:\Convert` findes. |
+| B11 | Kundemappe | Findes ud fra kundenummer + mellemrum i starten af mappenavnet. Tre cifre er normalen, men andre numre accepteres. Ingen eller flere træf giver STOP. |
+| B12 | Oprettelse af mapper | Convert opretter aldrig kundemappen. Den opretter kun `GFinans\<aftalenummer>` med undermapper, når de mangler. |
+| B13 | Input | `input\` bruges kun til den aktuelle konvertering. |
+| B14 | Output-historik | Beholdes som i EconAgent: `output\` indeholder de aktuelle filer. Før hver ny kørsel kopieres det tidligere output til `work\output-archive\<kørsels-id>` (`archiveCurrentOutput` i `src/agent-data.mjs`). Oprydning flytter til `ARKIV\<dato>`. Intet slettes. |
+| B15 | Fælles stamdata-master | `O:\GFinans\Convert\Stamdata`. Convert supplerer kun det, der mangler, og overskriver aldrig. |
+| B16 | Testaftale | **2471807** (tomt testregnskab). Al ny skrivelogik testes her først. 2465930 og 2460110 bruges kun til læsning og sammenligning. |
+| B17 | Drift | Som GRAY Rapport: én Windows-maskine kører Convert. Andre bruger browseren, når Netværk er slået til (med login). |
+| B18 | Kode fra GRAY Rapport | Driftsscripts, låsefil, brugermodel og layout genbruges fra Rapport. |
+| B19 | Første version | Convert skal først virke på én maskine. Netværk, VM-drift, login og rettigheder på `secrets` kommer senere. |
+| B20 | Udvikling og kørsel | Kildekoden ligger i `F:\Convert` (NAS-sharet `gfinans`, synkroniseres ikke). Versioner ligger i GitHub. Convert kører **direkte fra `F:\Convert`** og kan startes fra enhver pc. Det kan lade sig gøre, fordi Convert ikke har en database. Browserprofilen ligger lokalt på hver pc (`%LOCALAPPDATA%`). En låsefil forhindrer samtidig kørsel fra to pc'er. |
+| B21 | Adgang til `gfinans` | Kun Jesper har adgang (6.11.2026). Får andre adgang, skal `secrets` først flyttes til et sted, kun Jesper kan læse. |
+| B22 | Fejl i 2.6.8 | EconAgent rettes ikke, og der laves ingen 2.6.9. Fejlene kan ikke rettes enkelt: reskontrofejlen (HF2) kræver en afklaring af, om reglen eller testdataene er forkerte, og grenen `feature/full-reskontro-scope` indeholder allerede en anden, ikke-installeret "2.6.9". Convert overtager logikken med egne, opdaterede tests. HF2-reglen gennemgås, når reskontrodelen bygges. |
+
+## 10. Åbne spørgsmål
+Ingen.
+
+## 11. Praktisk
+- Claude kan ikke få adgang til `F:\Convert` (appen afviser netværksdrev). Udvikling sker i GitHub, og koden hentes til `F:\Convert` med `git clone`/`git pull`.
+- Testaftale 2471807: EconAgent-appen får adgang til aftalen via "Hent token med agentbruger" i Convert.
