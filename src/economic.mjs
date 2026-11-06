@@ -6,7 +6,7 @@ import * as H from './hemmelig.mjs';
 import { browserMappe } from './stier.mjs';
 
 export const CFG = JSON.parse(fs.readFileSync(new URL('../config/economic.json', import.meta.url), 'utf8'));
-const BASE = () => (process.env.GRAY_CONVERT_ECONOMIC_URL || CFG.apiBaseUrl).replace(/\/$/, '');
+export const BASE = () => (process.env.GRAY_CONVERT_ECONOMIC_URL || CFG.apiBaseUrl).replace(/\/$/, '');
 
 // Navne i det krypterede lager – samme som i GRAY Rapport
 export function aftaleNavn(nr) {
@@ -20,7 +20,7 @@ function appSecret() {
   return a.appSecret;
 }
 
-function creds(nr) {
+export function creds(nr) {
   const grant = H.hent(aftaleNavn(nr));
   if (!grant) throw new Error(`Der er intet token til aftale ${nr}. Hent det med agentbrugeren eller fra EconAgent.`);
   return { app: appSecret(), grant };

@@ -9,6 +9,7 @@ import * as L from './laas.mjs';
 import { migrerFraEconAgent } from './migrer.mjs';
 import * as K from './kunde.mjs';
 import { laesInput } from './input.mjs';
+import { kontrol, kopierMappingFraEconAgent, mappingFil } from './kontrol.mjs';
 import { NAVN, VERSION, laasFil } from './stier.mjs';
 import { forside, aftaleSide } from './views.mjs';
 
@@ -47,7 +48,7 @@ function lokal(req, port) {
 function kundeInfo(nr) {
   const kundenr = K.hentKundenr(nr);
   if (!kundenr) return { kundenr: null };
-  try { return { kundenr, ...K.stierForAftale(nr, I.hent().klientdataRod) }; }
+  try { const st = K.stierForAftale(nr, I.hent().klientdataRod); return { kundenr, ...st, mappingKilde: fs.existsSync(mappingFil(st, nr)) }; }
   catch (e) { return { kundenr, fejl: e.message }; }
 }
 
@@ -85,6 +86,18 @@ export function lavServer({ port }) {
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
         return json(res, 200, laesInput(st));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/kontrol$/.exec(p))) {
+        await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        return json(res, 200, await kontrol(m[1], st));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/mappingkilde$/.exec(p))) {
+        await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        return json(res, 200, kopierMappingFraEconAgent(I.hent().econagentMappe, m[1], st));
       }
       if (req.method === 'POST' && p === '/api/indstillinger') {
         const b = await laesJson(req);

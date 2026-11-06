@@ -3,7 +3,7 @@
 Konverteringsmotor i GRAY Finans (Uniconta → e-conomic). Afløser EconAgent, som kører videre, indtil Convert kan det samme.
 Krav, beslutninger og status står i `PROJEKT.md`.
 
-## Hvad kan den? (v0.2.0)
+## Hvad kan den? (v0.3.0)
 
 - Forside med valg af e-conomic-aftale.
 - Engangskopi af adgangen fra EconAgent: agentens login, AppSecretToken og alle verificerede aftaletokens. EconAgent ændres ikke.
@@ -11,6 +11,7 @@ Krav, beslutninger og status står i `PROJEKT.md`.
 - Kontrol af aftalen mod e-conomic (`GET /self`) og visning af firmanavnet.
 - Kundenummer pr. aftale: indtastes første gang. Convert finder kundemappen `<klientdata>\<nr> <navn>` og opretter `GFinans\<aftale>\input`, `output` og `work`.
 - Læs Uniconta-input: Totalbackup-ZIP og ZIP med fysiske bilag fra `input`. Viser poster, periode, konti, debet/kredit og bilag. Bruger EconAgents egne moduler uændret (`econagent\`).
+- Kontrol før import: konti, momskoder, kassekladden 'EconAgent' og regnskabsår mod e-conomic med status KLAR / KONTROLLÉR / STOP. Bruger MappingKilde i aftalemappen (kan kopieres én gang fra EconAgent). Kun læsning.
 
 Convert **læser kun**. Der importeres og bogføres intet. Den eneste ændring i e-conomic er, at "Hent token" kan give appen EconAgent adgang til en aftale, ligesom EconAgent selv gør.
 

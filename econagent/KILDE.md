@@ -12,3 +12,7 @@ Mappestrukturen er bevaret, så filernes egne imports virker uden ændringer. Re
 | `0d271a8c70f1b58fb226cc6aac7ec0150efabeb1310f329b9c6fd8f1d69cd1f9` | `core/bilag-v098/vendor/zip-reader.cjs` |
 | `24c5f7aaefb6887246a624000dea5735caf8be0e18b9dae6fa4a17c3693e9161` | `UnicontaImport/uniconta-parser.mjs` |
 | `01e337e43079d6c5ea3e505ad905a3e05c2c97734fc1313c349d130a78f9d5aa` | `UnicontaImport/backup-finance.mjs` |
+| `36a1101ef753af7e21981ada95388582c1a9b2ac79bc0358a66c87a202f397b2` | `src/account-selection.mjs` |
+| `0adccbbbc0f534a860c9d461217b7232e3ed7bcc9b953d9b37112defa4fd8dcf` | `src/vat-policy.mjs` |
+| `6a6b720bc359ea8823164654da1e542f00bca68bb901ceabba370718cb07ec77` | `src/xlsx-read.mjs` |
+| `4d3a7ce8172958b795d64f852b55e77d1c76d3be04152ccd72baa07425541bbf` | `core/economic-readonly.mjs` |

@@ -1,5 +1,7 @@
 // GRAY Convert – sider. Layout og farver som GRAY Rapport (src/views.js).
 import { NAVN, VERSION } from './stier.mjs';
+import { IMPORT } from './kontrol.mjs';
+const KLADDE = IMPORT.kladdenavn;
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -133,7 +135,8 @@ document.getElementById('hent').onclick = async (e) => {
     } else besked(msg, esc(s.fejl || 'Ukendt fejl'), 'err');
   }, 1500);
 };
-${KUNDE_SCRIPT}`);
+${KUNDE_SCRIPT}
+${KONTROL_SCRIPT}`);
 }
 
 // Kunde og input (v0.2): kundenummer indtastes første gang (B23), kundemappen findes i klientdata-mappen (B11)
@@ -147,7 +150,12 @@ ${rodMangler ? '<div class="msg err">Klientdata-mappen er ikke angivet. Angiv de
 <div class="row"><label for="kundenr" style="width:160px">Kundenr. hos REVI-GRAY</label><input type="text" id="kundenr" value="${esc(kunde.kundenr || '')}" placeholder="fx 002" inputmode="numeric" style="max-width:120px"><button id="gemKunde" ${rodMangler ? 'disabled' : ''}>Gem kundenummer</button></div>
 <div id="kundeMsg">${status}</div>
 <div class="row" style="margin-top:12px"><button id="laesInput" ${kunde.kundemappe ? '' : 'disabled'}>Læs Uniconta-input</button><span class="small">Læser kun filerne i input-mappen. Intet sendes til e-conomic.</span></div>
-<div id="inputMsg"></div></div>`;
+<div id="inputMsg"></div></div>
+<div class="panel"><h2>Kontrol før import</h2>
+<p class="small">Sammenligner Uniconta-input med e-conomic: konti, momskoder, kassekladden '${esc(KLADDE)}' og regnskabsår. Læser kun – der skrives intet til e-conomic. Resultatet gemmes i work\\kontrol.</p>
+<table><tr><td style="width:160px">MappingKilde</td><td id="mkStatus">${kunde.kundemappe ? (kunde.mappingKilde ? '<span class="ok">Findes i aftalemappen</span>' : '<span class="warn">Ingen – kontrollen kører uden gemte mappings</span>') : '–'}</td></tr></table>
+<div class="row" style="margin-top:8px"><button id="kontrolKnap" ${kunde.kundemappe ? '' : 'disabled'}>Kør kontrol</button>${kunde.kundemappe && !kunde.mappingKilde ? '<button class="sec" id="mkKnap">Kopiér MappingKilde fra EconAgent</button>' : ''}</div>
+<div id="kontrolMsg"></div></div>`;
 }
 
 const KUNDE_SCRIPT = `
@@ -178,6 +186,31 @@ document.getElementById('laesInput').onclick = async (e) => {
       '<tr><td>Fysiske bilag</td><td>' + (r.bilag ? esc(r.bilag.fil) + ': ' + (r.bilag.antal === null ? esc(r.bilag.bemaerkning) : r.bilag.antal + ' filer (' + Object.entries(r.bilag.typer).map(([t, n]) => esc(t) + ': ' + n).join(', ') + ')') : '<span class="warn">Ingen bilags-ZIP i input</span>') + '</td></tr>' +
       '</table><div class="small" style="margin-top:6px">Filer i input: ' + r.filer.map(x => esc(x.navn)).join(', ') + '. Arbejdsfil: ' + esc(f.arbejdsfil) + '.</div>';
     besked(m, h, 'ok');
+  } catch (err) { besked(m, esc(err.message), 'err'); }
+  e.target.disabled = false;
+};`;
+
+const KONTROL_SCRIPT = `
+const mkKnap = document.getElementById('mkKnap');
+if (mkKnap) mkKnap.onclick = async (e) => {
+  const m = document.getElementById('kontrolMsg'); e.target.disabled = true;
+  try { const r = await api('/api/aftale/' + NR + '/mappingkilde', {}); document.getElementById('mkStatus').innerHTML = '<span class="ok">Kopieret fra EconAgent</span>'; besked(m, 'Kopieret: ' + esc(r.kilde) + ' → ' + esc(r.maal), 'ok'); e.target.remove(); }
+  catch (err) { besked(m, esc(err.message), 'err'); e.target.disabled = false; }
+};
+document.getElementById('kontrolKnap').onclick = async (e) => {
+  const m = document.getElementById('kontrolMsg'); e.target.disabled = true; besked(m, 'Kontrollerer mod e-conomic …');
+  try {
+    const r = await api('/api/aftale/' + NR + '/kontrol', {});
+    const farve = r.status === 'KLAR' ? 'ok' : r.status === 'STOP' ? 'err' : 'warn';
+    const tekst = {KLAR: 'KLAR TIL IMPORT', KONTROLLER: 'KONTROLLÉR', STOP: 'STOP – RET MANGLER'}[r.status];
+    let h = '<div style="font-size:16px;margin-bottom:8px" class="' + farve + '">' + tekst + '</div>';
+    h += '<div class="small">' + esc(r.firmanavn) + ' · ' + esc(r.kilde.totalbackup) + ' · ' + r.kilde.poster + ' poster · ' + r.kilde.kontiMedBevaegelse + ' konti med bevægelser (' + r.kilde.kontiValgt + ' inkl. sum/overskrift) · MappingKilde: ' + (r.mappingKilde ? r.mappingKilde.konti + ' konti, ' + r.mappingKilde.moms + ' momskoder' : 'ingen') + '</div>';
+    if (r.fund.length) h += '<ul>' + r.fund.map(f => '<li class="' + (f.niveau === 'STOP' ? 'err' : 'warn') + '">' + esc(f.omraade) + ': ' + esc(f.tekst) + '</li>').join('') + '</ul>';
+    if (r.konti.mangler.length) h += '<h2 style="margin-top:12px">Konti, der mangler i e-conomic (' + r.konti.mangler.length + ')</h2><table><tr><th>Uniconta</th><th>e-conomic</th><th>Navn</th><th>Type</th><th>Moms</th></tr>' + r.konti.mangler.map(k => '<tr><td>' + esc(k.uniconta) + '</td><td>' + esc(k.economic) + (k.mappet ? ' <span class="small">(mappet)</span>' : '') + '</td><td>' + esc(k.navn) + '</td><td>' + esc(k.type) + '</td><td>' + esc(k.moms) + '</td></tr>').join('') + '</table>';
+    if (r.moms.length) h += '<h2 style="margin-top:12px">Momskoder</h2><table><tr><th>Uniconta</th><th>e-conomic</th><th>Linjer</th><th>Nye konti</th><th>Status</th></tr>' + r.moms.map(v => '<tr><td>' + esc(v.uniconta) + '</td><td>' + esc(v.economic) + '</td><td>' + v.linjer + '</td><td>' + v.nyeKonti + '</td><td class="' + (v.ok ? 'ok' : 'err') + '">' + (v.ok ? (v.maade === 'mapped' ? 'Mappet' : 'Findes') : esc(v.tekst)) + '</td></tr>').join('') + '</table>';
+    h += '<h2 style="margin-top:12px">Kassekladde og regnskabsår</h2><table><tr><td style="width:160px">Kladde</td><td>' + esc(r.kladde.navn) + (r.kladde.antal === 1 ? ' (nr. ' + esc(r.kladde.nummer) + '): ' + r.kladde.linjer + ' linjer' : ': fundet ' + r.kladde.antal + ' gange') + '</td></tr><tr><td>Regnskabsår</td><td>' + r.regnskabsaar.map(y => esc(y.navn) + ' (' + esc(y.fra) + ' – ' + esc(y.til) + ')').join(', ') + '</td></tr></table>';
+    h += '<div class="small" style="margin-top:6px">Gemt: ' + esc(r.logFil) + '</div>';
+    besked(m, h, '');
   } catch (err) { besked(m, esc(err.message), 'err'); }
   e.target.disabled = false;
 };`;
