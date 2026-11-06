@@ -5,13 +5,15 @@ Gældende kilde til krav, beslutninger, status, kendte fejl og seneste fungerend
 ## 0. Status
 | Version | Dato | Indhold | Testet |
 |---|---|---|---|
-| **v0.1.0** | 6.11.2026 | Forside med aftalevalg. Engangskopi af adgangen fra EconAgent (login, AppSecretToken, aftaletokens). Hent token med agentbrugeren (EconAgents loginflow). Kontrol mod `GET /self` og visning af firmanavn. Krypteret lager og låsefil som GRAY Rapport. **Ingen skrivning til regnskabsdata.** Eneste ændring i e-conomic: "Hent token" kan give appen EconAgent adgang til en aftale, præcis som EconAgent gør. | 11 automatiske tests bestået (Linux, falsk e-conomic). **Ikke testet på Windows, mod rigtig e-conomic eller med EconAgents PowerShell-scripts.** |
+| **v0.1.0** | 6.11.2026 | Forside med aftalevalg. Engangskopi af adgangen fra EconAgent (login, AppSecretToken, aftaletokens). Hent token med agentbrugeren (EconAgents loginflow). Kontrol mod `GET /self` og visning af firmanavn. Krypteret lager og låsefil som GRAY Rapport. **Ingen skrivning til regnskabsdata.** Eneste ændring i e-conomic: "Hent token" kan give appen EconAgent adgang til en aftale, præcis som EconAgent gør. | 11 automatiske tests bestået (Linux, falsk e-conomic). **Afprøvet på Windows mod rigtig e-conomic 6.11.2026 (Jesper, gray-t16, kørt fra `F:\Convert`):** adgang hentet fra EconAgent (login, AppSecretToken og 3/3 aftaletokens kontrolleret: 2460110, 2465556, 2465930). Token hentet med agentbrugeren til testaftale 2471807 (appen EconAgent fik adgang, tokenet blev kontrolleret mod `/self` og gemt). |
 
-**Seneste fungerende version:** ingen endnu. v0.1.0 er først godkendt, når den er afprøvet på Windows mod testaftale 2471807.
+**Seneste fungerende version:** v0.1.0 (commit `215a324`), afprøvet 6.11.2026.
 
 **Kendte fejl:** ingen kendte i Convert. Om EconAgent 2.6.8, se afsnit 4a.
 
-**Næste skridt:** Afprøv v0.1.0 (se README). Derefter: kundemappe (B11–B12), Uniconta-input og kontrol/dashboard (kun læsning).
+**Næste skridt:** Kundemappe (B11–B12), Uniconta-input og kontrol/dashboard (kun læsning).
+
+**Kendt begrænsning:** Versionsmærker (tags) kan ikke lægges på GitHub fra Claudes miljø. Mærket `v0.1.0` mangler derfor på GitHub.
 
 ## 1. Grundlag
 
