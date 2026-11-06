@@ -1,6 +1,7 @@
 // GRAY Convert – sider. Layout og farver som GRAY Rapport (src/views.js).
 import { NAVN, VERSION } from './stier.mjs';
 import { IMPORT } from './kontrol.mjs';
+import { OMFANG } from './proeve.mjs';
 const KLADDE = IMPORT.kladdenavn;
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +19,7 @@ h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0 0 10px}.sub{color:va
 table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;text-align:left;vertical-align:top}
 th{color:var(--quiet);font-weight:600;border-bottom:1px solid var(--line)}
 .ok{color:var(--ok);font-weight:600}.err{color:var(--err);font-weight:600}.warn{color:var(--warn)}
-input[type=text]{padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;width:100%}
+input[type=text],select{padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;width:100%}
 button,.btn{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:7px 14px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
 button.sec,.btn.sec{background:transparent;color:var(--accent);border:1px solid var(--accent)}button:disabled{opacity:.5;cursor:default}
 .small{font-size:12px;color:var(--quiet)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -137,6 +138,7 @@ document.getElementById('hent').onclick = async (e) => {
 };
 ${KUNDE_SCRIPT}
 ${KONTROL_SCRIPT}
+${PROEVE_SCRIPT}
 ${DIAGNOSE_SCRIPT}`);
 }
 
@@ -157,6 +159,13 @@ ${rodMangler ? '<div class="msg err">Klientdata-mappen er ikke angivet. Angiv de
 <table><tr><td style="width:160px">MappingKilde</td><td id="mkStatus">${kunde.kundemappe ? (kunde.mappingKilde ? '<span class="ok">Findes i aftalemappen</span>' : '<span class="warn">Ingen – kontrollen kører uden gemte mappings</span>') : '–'}</td></tr></table>
 <div class="row" style="margin-top:8px"><button id="kontrolKnap" ${kunde.kundemappe ? '' : 'disabled'}>Kør kontrol</button>${kunde.kundemappe && !kunde.mappingKilde ? '<button class="sec" id="mkKnap">Kopiér MappingKilde fra EconAgent</button>' : ''}</div>
 <div id="kontrolMsg"></div></div>
+<div class="panel"><h2>Prøvekonvertering</h2>
+<p class="small">Konverterer Uniconta-input med EconAgents motor – <b>uden at skrive noget</b>. Der sendes intet til e-conomic, og kundens MappingKilde og ImportHistorik bliver kun læst (motoren arbejder på kopier). Resultatet afstemmes mod kilden pr. e-conomic-konto og sammenlignes med ImportHistorik. Alt gemmes i work\\proevekonvertering.</p>
+<table><tr><td style="width:160px">Periode</td><td><div class="row"><input type="text" id="pkFra" placeholder="fra åååå-mm-dd" style="max-width:150px"><input type="text" id="pkTil" placeholder="til åååå-mm-dd" style="max-width:150px"><span class="small">Tom = hele filen</span></div></td></tr>
+<tr><td>Omfang</td><td><select id="pkOmfang" style="max-width:320px">${Object.entries(OMFANG).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></td></tr>
+<tr><td>Moms</td><td><select id="pkMoms" style="max-width:320px"><option value="net">Netto (som EconAgents standard)</option><option value="gross">Brutto (momskoder i kladden)</option></select></td></tr></table>
+<div class="row" style="margin-top:8px"><button id="pkKnap" ${kunde.kundemappe ? '' : 'disabled'}>Kør prøvekonvertering</button></div>
+<div id="pkMsg"></div></div>
 <div class="panel"><h2>Diagnose</h2>
 <p class="small"><b>Efterkontrol</b> er EconAgents egen kontrol: kladden skal svare præcist til den seneste import i ImportHistorik (dato, bilag, type, konto, beløb og tekst). <b>Bilagsdiagnose</b> viser pr. år, hvor mange posteringer der har en fysisk reference, og om referencen findes som fil i bilags-ZIP'en (bilagsmotorens egen regel). <b>Grov sammenligning</b> holder kladden op mod Uniconta bilag for bilag på debetbeløb. Den passer ikke for bilag med debitorer/kreditorer. Alle tre læser kun.</p>
 <table style="margin-top:6px"><tr><td style="width:160px">ImportHistorik</td><td id="ihStatus">${kunde.kundemappe ? (kunde.historik ? '<span class="ok">Findes i aftalemappen</span>' : '<span class="warn">Ingen – efterkontrollen kræver den</span>') : '–'}</td></tr></table>
@@ -217,6 +226,37 @@ document.getElementById('kontrolKnap').onclick = async (e) => {
     if (r.moms.length) h += '<h2 style="margin-top:12px">Momskoder</h2><table><tr><th>Uniconta</th><th>e-conomic</th><th>Linjer</th><th>Nye konti</th><th>Status</th></tr>' + r.moms.map(v => '<tr><td>' + esc(v.uniconta) + '</td><td>' + esc(v.economic) + '</td><td>' + v.linjer + '</td><td>' + v.nyeKonti + '</td><td class="' + (v.ok ? 'ok' : 'err') + '">' + (v.ok ? (v.maade === 'mapped' ? 'Mappet' : 'Findes') : esc(v.tekst)) + '</td></tr>').join('') + '</table>';
     h += '<h2 style="margin-top:12px">Kassekladde og regnskabsår</h2><table><tr><td style="width:160px">Kladde</td><td>' + esc(r.kladde.navn) + (r.kladde.antal === 1 ? ' (nr. ' + esc(r.kladde.nummer) + '): ' + r.kladde.linjer + ' linjer' : ': fundet ' + r.kladde.antal + ' gange') + '</td></tr><tr><td>Regnskabsår</td><td>' + r.regnskabsaar.map(y => esc(y.navn) + ' (' + esc(y.fra) + ' – ' + esc(y.til) + ')').join(', ') + '</td></tr></table>';
     h += '<div class="small" style="margin-top:6px">Gemt: ' + esc(r.logFil) + '</div>';
+    besked(m, h, '');
+  } catch (err) { besked(m, esc(err.message), 'err'); }
+  e.target.disabled = false;
+};`;
+
+const PROEVE_SCRIPT = `
+document.getElementById('pkKnap').onclick = async (e) => {
+  const m = document.getElementById('pkMsg'); e.target.disabled = true; besked(m, 'Konverterer … (kan tage et par minutter)');
+  const valg = {fra: document.getElementById('pkFra').value, til: document.getElementById('pkTil').value, omfang: document.getElementById('pkOmfang').value, moms: document.getElementById('pkMoms').value};
+  try {
+    const r = await api('/api/aftale/' + NR + '/proeve', valg);
+    if (!r.ok) { besked(m, '<b>STOP:</b> ' + esc(r.fejl) + '<div class="small" style="margin-top:6px">Log: ' + esc(r.log) + '</div>', 'err'); e.target.disabled = false; return; }
+    const res = r.resultat, af = r.afstemning, hi = r.historik, k = r.kilde;
+    const god = af.ok && !res.blokeringer.length && !hi.forskelle && !hi.blokeringer.length && r.originaler.uroert;
+    let h = '<div style="font-size:16px;margin-bottom:8px" class="' + (god ? 'ok' : 'warn') + '">' + (god ? 'PRØVEKONVERTERING OK' : 'PRØVEKONVERTERING – SE BEMÆRKNINGER') + '</div>';
+    h += '<div class="small">' + esc(r.omfangTekst) + ' · ' + (r.valg.moms === 'gross' ? 'Brutto' : 'Netto') + ' · periode ' + esc(r.valg.fra || 'første dato') + ' til ' + esc(r.valg.til || 'sidste dato') + ' · ' + esc(r.input.totalbackup) + ' · ' + r.varighedSek + ' sek.</div>';
+    h += '<table style="margin-top:8px">';
+    h += '<tr><td style="width:200px">Kilde (Uniconta)</td><td>' + k.valgte + ' valgte linjer af ' + k.linjerIAlt + ' (' + k.aabningsposter + ' åbningsposter og ' + k.udenforPerioden + ' uden for perioden er sprunget over)</td></tr>';
+    h += '<tr><td>Resultat (kladdelinjer)</td><td><b>' + res.linjer + '</b>: ' + Object.entries(res.typer).map(([t, n]) => esc(t) + ' ' + n).join(', ') + '</td></tr>';
+    h += '<tr><td>Debet / kredit</td><td>' + kr(res.debet) + ' / ' + kr(res.kredit) + ' – ' + (res.balance === 0 ? '<span class="ok">balancerer</span>' : '<span class="err">difference ' + kr(res.balance) + '</span>') + '</td></tr>';
+    h += '<tr><td>Afstemning pr. konto</td><td>' + (af.antalAfvigelser === 0 ? '<span class="ok">OK – ' + af.konti + ' e-conomic-konti stemmer med kilden</span>' : '<span class="err">' + af.antalAfvigelser + ' konti afviger</span>') + '</td></tr>';
+    h += '<tr><td>Debitorer / kreditorer</td><td>' + res.debitorer + ' / ' + res.kreditorer + (res.reskontroUdenMatch ? ' · <span class="warn">' + res.reskontroUdenMatch + ' reskontroposter uden match</span>' : '') + '</td></tr>';
+    if (res.suppleringer) h += '<tr><td>Suppleringer</td><td class="warn">' + res.suppleringer + ' bilagsgrupper</td></tr>';
+    h += '<tr><td>ImportHistorik</td><td>' + (hi.fandtes ? hi.tidligereImporteretLinjer + ' linjer (' + hi.tidligereImporteretGrupper + ' bilagsgrupper) er identiske med tidligere import' + (hi.andenMomstilstandGrupper ? ', heraf ' + hi.andenMomstilstandGrupper + ' grupper i den anden momstilstand' : '') + ' · <b>' + hi.nyeLinjer + ' nye linjer</b>' + (hi.forskelle ? ' · <span class="err">' + hi.forskelle + ' forskelle</span>' : '') : '<span class="warn">Ingen ImportHistorik – alle ' + hi.nyeLinjer + ' linjer er nye</span>') + '</td></tr>';
+    h += '<tr><td>Kundens filer</td><td>' + (r.originaler.uroert ? '<span class="ok">Uændrede</span>' : '<span class="err">ÆNDRET</span>') + (r.sandkasse.mappingAendret ? ' · <span class="warn">Motoren ville udfylde MappingKilde (kun gjort i kopien)</span>' : '') + '</td></tr>';
+    h += '</table>';
+    const bem = [...res.blokeringer, ...hi.blokeringer];
+    if (bem.length) h += '<ul>' + bem.map(b => '<li class="warn">' + esc(b) + '</li>').join('') + '</ul>';
+    if (af.afvigelser.length) h += '<h2 style="margin-top:10px">Afvigelser pr. konto' + (af.antalAfvigelser > af.afvigelser.length ? ' (første ' + af.afvigelser.length + ')' : '') + '</h2><table><tr><th>Konto</th><th>Kilde</th><th>Resultat</th><th>Forskel</th></tr>' + af.afvigelser.map(x => '<tr><td>' + esc(x.konto) + '</td><td>' + kr(x.kilde) + '</td><td>' + kr(x.resultat) + '</td><td class="err">' + kr(x.forskel) + '</td></tr>').join('') + '</table>';
+    if (hi.forskelEksempler && hi.forskelEksempler.length) h += '<h2 style="margin-top:10px">Forskelle mod ImportHistorik (eksempler)</h2><table><tr><th>Bilag</th><th>Datoer</th><th>Årsag</th></tr>' + hi.forskelEksempler.map(x => '<tr><td>' + esc(x.voucher) + '</td><td>' + esc((x.dates || []).join(', ')) + '</td><td>' + esc(x.reason) + '</td></tr>').join('') + '</table>';
+    h += '<div class="small" style="margin-top:6px">Importfil (kun til gennemsyn): ' + esc(r.sandkasse.importfil) + '<br>Gemt i: ' + esc(r.sandkasse ? r.korsel : '') + ' · ' + esc(r.log) + '</div>';
     besked(m, h, '');
   } catch (err) { besked(m, esc(err.message), 'err'); }
   e.target.disabled = false;

@@ -1,14 +1,14 @@
 // GRAY Convert – efterkontrol af kassekladden mod ImportHistorik (v0.3.3). Kun læsning.
 // Samme kontrol som EconAgents [5] VÆRKTØJER -> [1] Efterkontrol (verifyExisting i uniconta-import.mjs):
 // den seneste import (eller et uafklaret forsøg) skal findes præcis i kladden; linjer fra andre registrerede
-// importer accepteres. Sammenligningen er EconAgents egen (econagent/src/journal-verification.mjs).
+// importer accepteres. Sammenligningen er EconAgents egen (econagent/Program/src/journal-verification.mjs).
 // Forskel fra EconAgent: Convert skriver aldrig i ImportHistorik under efterkontrollen.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fingerprintRow } from '../econagent/src/import-history.mjs';
-import { verifyJournalEntries } from '../econagent/src/journal-verification.mjs';
-import { assertDkkEntries } from '../econagent/src/supplement-guard.mjs';
-import { getCollection } from '../econagent/core/economic-readonly.mjs';
+import { fingerprintRow } from '../econagent/Program/src/import-history.mjs';
+import { verifyJournalEntries } from '../econagent/Program/src/journal-verification.mjs';
+import { assertDkkEntries } from '../econagent/Program/src/supplement-guard.mjs';
+import { getCollection } from '../econagent/Program/core/economic-readonly.mjs';
 import { BASE, creds, kontrollerAftale } from './economic.mjs';
 import { IMPORT } from './kontrol.mjs';
 

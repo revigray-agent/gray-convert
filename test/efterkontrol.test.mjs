@@ -10,7 +10,7 @@ const rod = tempMiljoe();
 const fe = await falskEconomic();
 const H = await import('../src/hemmelig.mjs');
 const K = await import('../src/kunde.mjs');
-const { fingerprintRow } = await import('../econagent/src/import-history.mjs');
+const { fingerprintRow } = await import('../econagent/Program/src/import-history.mjs');
 const { efterkontrol, laesHistorik, kopierHistorikFraEconAgent, historikFil } = await import('../src/efterkontrol.mjs');
 test.after(() => fe.luk());
 

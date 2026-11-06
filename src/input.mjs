@@ -1,11 +1,11 @@
 // GRAY Convert – læsning af Uniconta-input fra aftalens input-mappe. Kun læsning af kildefilerne.
-// Udvælgelse og STOP-regler er EconAgents egne (selectInputFiles i econagent/UnicontaImport/uniconta-parser.mjs):
+// Udvælgelse og STOP-regler er EconAgents egne (selectInputFiles i econagent/Program/UnicontaImport/uniconta-parser.mjs):
 // præcis én Totalbackup-ZIP, højst én ZIP med fysiske bilag, ukendt ZIP-indhold giver STOP.
 // EconAgent danner finansposterne fra Totalbackup i work\backup-finance (afledte arbejdsfiler, originalerne røres ikke).
 import fs from 'node:fs';
 import path from 'node:path';
-import { selectInputFiles, readUnicontaCsv, parseDanishNumber } from '../econagent/UnicontaImport/uniconta-parser.mjs';
-import { readZip, findZipEntry } from '../econagent/src/zip-read.mjs';
+import { selectInputFiles, readUnicontaCsv, parseDanishNumber } from '../econagent/Program/UnicontaImport/uniconta-parser.mjs';
+import { readZip, findZipEntry } from '../econagent/Program/src/zip-read.mjs';
 
 const clean = v => String(v ?? '').trim();
 

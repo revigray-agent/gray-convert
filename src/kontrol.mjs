@@ -1,14 +1,14 @@
 // GRAY Convert – kontrol før import (v0.3.0): konti, momskoder, kladde og regnskabsår.
 // Læser kun: Uniconta-filerne i input, MappingKilde i aftalemappen og e-conomic via GET. Der skrives intet til e-conomic.
-// Logikken for valg af konti og momskoder er EconAgents egen (econagent/src/account-selection.mjs og vat-policy.mjs).
+// Logikken for valg af konti og momskoder er EconAgents egen (econagent/Program/src/account-selection.mjs og vat-policy.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { selectInputFiles, readUnicontaCsv } from '../econagent/UnicontaImport/uniconta-parser.mjs';
-import { readZip, findZipEntry } from '../econagent/src/zip-read.mjs';
-import { readXlsx } from '../econagent/src/xlsx-read.mjs';
-import { selectRequiredChartAccounts } from '../econagent/src/account-selection.mjs';
-import { economicVatCodes, resolveVat } from '../econagent/src/vat-policy.mjs';
-import { getCollection } from '../econagent/core/economic-readonly.mjs';
+import { selectInputFiles, readUnicontaCsv } from '../econagent/Program/UnicontaImport/uniconta-parser.mjs';
+import { readZip, findZipEntry } from '../econagent/Program/src/zip-read.mjs';
+import { readXlsx } from '../econagent/Program/src/xlsx-read.mjs';
+import { selectRequiredChartAccounts } from '../econagent/Program/src/account-selection.mjs';
+import { economicVatCodes, resolveVat } from '../econagent/Program/src/vat-policy.mjs';
+import { getCollection } from '../econagent/Program/core/economic-readonly.mjs';
 import { BASE, creds, kontrollerAftale } from './economic.mjs';
 import { isoDato } from './input.mjs';
 

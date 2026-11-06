@@ -19,3 +19,8 @@ _tmp/
 *.pdf
 *.json.tmp
 test/lokal/
+
+# Undtagelser: programmets standarder og anonymiserede testdata fra EconAgent
+!econagent/EconStamdata/*.xlsx
+!econagent/EconStamdata/*.xls
+!test/fixtures/*

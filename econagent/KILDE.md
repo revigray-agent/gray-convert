@@ -1,7 +1,7 @@
 # Genbrugt kode fra EconAgent 2.6.8
 
-Filerne her er kopieret **uændret, byte for byte** fra EconAgent 2.6.8 (`revigray-agent/EconAgent`, gren `version/2.6.8`, commit `6975352`, mappen `Program`).
-Mappestrukturen er bevaret, så filernes egne imports virker uden ændringer. Ret dem ikke her: ændringer aftales særskilt og dokumenteres i `PROJEKT.md`.
+Filerne her er kopieret **uændret, byte for byte** fra EconAgent 2.6.8 (`revigray-agent/EconAgent`, gren `version/2.6.8`, commit `6975352`).
+Opbygningen er den samme som i EconAgent: `Program` (koden) og `EconStamdata` (standarderne) ved siden af hinanden. Så finder motorens egne stier og imports filerne uden ændringer. Ret dem ikke her: ændringer aftales særskilt og dokumenteres i `PROJEKT.md`.
 
 `.gitattributes` beskytter mappen mod omkodning af linjeskift (`econagent/** -text`). Testen `econagent-filer er uændrede` kontrollerer SHA256.
 
@@ -25,3 +25,28 @@ Mappestrukturen er bevaret, så filernes egne imports virker uden ændringer. Re
 | `74384939f92bba02f17c0c3aca20f5df5dddc0da3691d7af8fd02e0d25f68e3d` | `src/durable-store.mjs` |
 | `2bbbb3031e7919387291099393240ec36e10481c8fd28bf2e10d7b2ee189da79` | `src/supplement-guard.mjs` |
 | `409d47d031387320a8d04e0ea9da6189fc642839f694229fba0385165212e83e` | `src/conversion-options.mjs` |
+| `aaf5d99f6e43cb17b182cdbbedaa6f774306f9521abb3f912f1dcb47b589ca22` | `UnicontaImport/gross-vat.mjs` |
+| `d5ebecd71bc9105ffb77c907a0ba43f6af6b61a85ac6c594046d813fd97d4366` | `UnicontaImport/reskontro-converter.mjs` |
+| `e2d265dcf0fd3c5f6fda2e599174a71498a0f634e81437e4d91e3df209e0a50d` | `UnicontaImport/Update-MappingWorkbook.ps1` |
+| `f53f15518d95c4939c14f7d1145da64b404e6866ef38ba4db4e3b1299644efe6` | `src/account-type-master.mjs` |
+| `89909640708eb4f4029e5cb5f6cc0563b7e380f781f1fd199738b1b67567ef23` | `src/conversion-engine.mjs` |
+| `bf70eb6acdb27c24b00fb937c131e8cd87589aebecc5581fd37822201ca14ff9` | `src/conversion-plan.mjs` |
+| `8cf2e532bf8242d15c7817fc07a7110b2486a7f732a48bbdb08df97f1e6857d2` | `src/convert-master.mjs` |
+| `85162cbd129a68a0f36531d17881a430904e4c80f455327d44a314900a6d8bea` | `src/import-master.mjs` |
+| `64f3127409cf673f01fbf04ba89fe416a852214c864b46f91bfe25233dde104f` | `src/mapping-store.mjs` |
+| `6b1373b3230a2d42d18fedbbfb8545b84147edbc384612aa0dbec5d4370b464f` | `src/masterdata-export.mjs` |
+| `707cd1ee3233791c70c66f8cfcf2a4471e48034c77235c42f7d47424a9176779` | `src/reskontro-hf1.mjs` |
+| `4dda83a77e818f6c31fef707af14fe3869218aef3c20486682b65f8831158340` | `src/reskontro-hf2.mjs` |
+| `a1afca5e6e05ab15b6918bc17b4435ba2927099d4bdbfd35c1e4e842df7a6c80` | `src/source-snapshots.mjs` |
+| `a4b26d630336d1a336bc34f89026e86ee7e8631aa1ea1af5d683d1362a120e0f` | `src/uniconta-masterdata.mjs` |
+
+## Standarder (EconStamdata)
+
+Programmets standarder (B26). Stierne er relative til `Program`, som i EconAgent.
+
+| SHA256 | Fil |
+|---|---|
+| `d8fcbbe75f76f6aa20f7d786b11a7ae1928614a533f040ddc0964fc11c38ed75` | `../EconStamdata/EconAgent-Convert.xlsx` |
+| `963984e4b4d8b0d59aedac61d840fad8660bcc0722bf1bf1d7d8f83e3496f32c` | `../EconStamdata/Importformat-Master.json` |
+| `316f2a3b0ff97898f549a9bdb7b38cc77e7d0a21428bf8b14d876e7ca494695c` | `../EconStamdata/Kontoplan_template.xls` |
+| `58bff7fe618ef25b968971b2c3450f24fbf54828dd0d41d25889989a54a3e5e4` | `../EconStamdata/MappingKilde-template.xlsx` |

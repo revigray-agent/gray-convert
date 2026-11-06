@@ -98,9 +98,9 @@ test('læs input: tom input-mappe giver en forståelig besked', () => {
 test('econagent-filer er uændrede (byte for byte som EconAgent 2.6.8)', () => {
   const kilde = fs.readFileSync(new URL('../econagent/KILDE.md', import.meta.url), 'utf8');
   const linjer = [...kilde.matchAll(/\| `([0-9a-f]{64})` \| `([^`]+)` \|/g)];
-  assert.equal(linjer.length, 18);
+  assert.equal(linjer.length, 36);
   for (const [, sha, fil] of linjer) {
-    const faktisk = crypto.createHash('sha256').update(fs.readFileSync(new URL(`../econagent/${fil}`, import.meta.url))).digest('hex');
+    const faktisk = crypto.createHash('sha256').update(fs.readFileSync(new URL(`../econagent/Program/${fil}`, import.meta.url))).digest('hex');
     assert.equal(faktisk, sha, fil);
   }
 });

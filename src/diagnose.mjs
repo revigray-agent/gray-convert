@@ -1,14 +1,14 @@
 // GRAY Convert – diagnose (v0.3.2). Kun læsning.
 // 1) Bilagsdiagnose: hvilke posteringer har en fysisk reference, og findes referencen som fil i bilags-ZIP'en?
-//    Kobling og filnavnsregel er bilagsmotorens egne (econagent/core/bilag-v098: buildAttachmentMap og physicalRef).
+//    Kobling og filnavnsregel er bilagsmotorens egne (econagent/Program/core/bilag-v098: buildAttachmentMap og physicalRef).
 // 2) Kladden mod Uniconta: e-conomic-kladden sammenlignes med Uniconta-posteringerne bilag for bilag (antal og beløb).
 import fs from 'node:fs';
 import path from 'node:path';
-import { selectInputFiles, readUnicontaCsv, parseDanishNumber } from '../econagent/UnicontaImport/uniconta-parser.mjs';
-import { readZip } from '../econagent/src/zip-read.mjs';
-import { buildAttachmentMap } from '../econagent/core/bilag-v098/source-map.mjs';
-import { physicalRef } from '../econagent/core/bilag-v098/archive.mjs';
-import { getCollection } from '../econagent/core/economic-readonly.mjs';
+import { selectInputFiles, readUnicontaCsv, parseDanishNumber } from '../econagent/Program/UnicontaImport/uniconta-parser.mjs';
+import { readZip } from '../econagent/Program/src/zip-read.mjs';
+import { buildAttachmentMap } from '../econagent/Program/core/bilag-v098/source-map.mjs';
+import { physicalRef } from '../econagent/Program/core/bilag-v098/archive.mjs';
+import { getCollection } from '../econagent/Program/core/economic-readonly.mjs';
 import { BASE, creds, kontrollerAftale } from './economic.mjs';
 import { IMPORT } from './kontrol.mjs';
 import { isoDato } from './input.mjs';
