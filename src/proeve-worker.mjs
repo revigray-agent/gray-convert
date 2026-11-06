@@ -43,7 +43,9 @@ if (job.tilstand === 'mapping') {
     const m = loadAccountMappings(root, aftale); // dubletkontrol og læsning som motoren
     fs.writeFileSync(resultatFil, JSON.stringify({ ok: true, tilstand: 'mapping', aftale, antal: r.counts, aendredeFaner: r.changedSheets, aendret: foer !== digest(p.mappingFile), fil: path.relative(root, p.mappingFile), konti: m.accounts.size }, null, 2), 'utf8');
   } catch (e) {
-    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'mapping', fejl: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
+    const { samlFejl } = await import('./fejltekst.mjs');
+    console.log(`STOP (fuld tekst): ${e.message}`);
+    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'mapping', fejl: samlFejl(e.message), fejlFuld: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
     process.exitCode = 1;
   }
   process.exit();
@@ -124,6 +126,8 @@ try {
     },
   }, null, 2), 'utf8');
 } catch (e) {
-  fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, fejl: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
+  const { samlFejl } = await import('./fejltekst.mjs');
+  console.log(`STOP (fuld tekst): ${e.message}`);
+  fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, fejl: samlFejl(e.message), fejlFuld: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
   process.exitCode = 1;
 }

@@ -219,7 +219,7 @@ document.getElementById('mkOpret').onclick = async (e) => {
   const m = document.getElementById('kontrolMsg'); e.target.disabled = true; besked(m, 'Udfylder MappingKilde via Excel … (kan tage nogle minutter)');
   try {
     const r = await api('/api/aftale/' + NR + '/mappingkilde-opret', {});
-    if (!r.ok) besked(m, '<b>STOP:</b> ' + esc(r.fejl) + '<div class="small" style="margin-top:6px">Log: ' + esc(r.log) + '</div>', 'err');
+    if (!r.ok) besked(m, '<b>STOP:</b> ' + esc(r.fejl).replace(/\\n/g, '<br>') + '<div class="small" style="margin-top:6px">Log: ' + esc(r.log) + '</div>', 'err');
     else {
       if (r.gemt) document.getElementById('mkStatus').innerHTML = '<span class="ok">Findes i aftalemappen</span>';
       const antal = Object.entries(r.antal || {}).map(([k, n]) => esc(k) + ' ' + n).join(', ');
@@ -238,7 +238,7 @@ document.getElementById('kontrolKnap').onclick = async (e) => {
     h += '<div class="small">' + esc(r.firmanavn) + ' · ' + esc(r.kilde.totalbackup) + ' · ' + r.kilde.poster + ' poster · ' + r.kilde.kontiMedBevaegelse + ' konti med bevægelser (' + r.kilde.kontiValgt + ' inkl. sum/overskrift) · MappingKilde: ' + (r.mappingKilde ? r.mappingKilde.konti + ' konti, ' + r.mappingKilde.moms + ' momskoder' : 'ingen') + '</div>';
     if (r.fund.length) h += '<ul>' + r.fund.map(f => '<li class="' + (f.niveau === 'STOP' ? 'err' : 'warn') + '">' + esc(f.omraade) + ': ' + esc(f.tekst) + '</li>').join('') + '</ul>';
     if (r.konti.mangler.length) h += '<h2 style="margin-top:12px">Konti, der mangler i e-conomic (' + r.konti.mangler.length + ')</h2><table><tr><th>Uniconta</th><th>e-conomic</th><th>Navn</th><th>Type</th><th>Moms</th></tr>' + r.konti.mangler.map(k => '<tr><td>' + esc(k.uniconta) + '</td><td>' + esc(k.economic) + (k.mappet ? ' <span class="small">(mappet)</span>' : '') + '</td><td>' + esc(k.navn) + '</td><td>' + esc(k.type) + '</td><td>' + esc(k.moms) + '</td></tr>').join('') + '</table>';
-    if (r.moms.length) h += '<h2 style="margin-top:12px">Momskoder</h2><table><tr><th>Uniconta</th><th>e-conomic</th><th>Linjer</th><th>Nye konti</th><th>Status</th></tr>' + r.moms.map(v => '<tr><td>' + esc(v.uniconta) + '</td><td>' + esc(v.economic) + '</td><td>' + v.linjer + '</td><td>' + v.nyeKonti + '</td><td class="' + (v.ok ? 'ok' : 'err') + '">' + (v.ok ? (v.maade === 'mapped' ? 'Mappet' : 'Findes') : esc(v.tekst)) + '</td></tr>').join('') + '</table>';
+    if (r.moms.length) h += '<h2 style="margin-top:12px">Momskoder</h2><table><tr><th>Uniconta</th><th>e-conomic</th><th>Linjer</th><th>Nye konti</th><th>Status</th><th>Brutto (MappingKilde)</th></tr>' + r.moms.map(v => '<tr><td>' + esc(v.uniconta) + '</td><td>' + esc(v.economic) + '</td><td>' + v.linjer + '</td><td>' + v.nyeKonti + '</td><td class="' + (v.ok ? 'ok' : 'err') + '">' + (v.ok ? (v.maade === 'mapped' ? 'Mappet' : 'Findes') : esc(v.tekst)) + '</td><td class="' + ({ok: 'ok', mangler: 'warn', ugyldig: 'err'}[v.brutto] || 'small') + '">' + ({ok: esc(v.bruttoMapping), mangler: 'Mangler EconomicVærdi', ugyldig: esc(v.bruttoMapping) + ' findes ikke i e-conomic', 'ikke relevant': '–'}[v.brutto] || '') + '</td></tr>').join('') + '</table>';
     h += '<h2 style="margin-top:12px">Kassekladde og regnskabsår</h2><table><tr><td style="width:160px">Kladde</td><td>' + esc(r.kladde.navn) + (r.kladde.antal === 1 ? ' (nr. ' + esc(r.kladde.nummer) + '): ' + r.kladde.linjer + ' linjer' : ': fundet ' + r.kladde.antal + ' gange') + '</td></tr><tr><td>Regnskabsår</td><td>' + r.regnskabsaar.map(y => esc(y.navn) + ' (' + esc(y.fra) + ' – ' + esc(y.til) + ')').join(', ') + '</td></tr></table>';
     h += '<div class="small" style="margin-top:6px">Gemt: ' + esc(r.logFil) + '</div>';
     besked(m, h, '');
@@ -273,7 +273,7 @@ document.getElementById('pkKnap').onclick = async (e) => {
   const valg = {fra: document.getElementById('pkFra').value, til: document.getElementById('pkTil').value, omfang: document.getElementById('pkOmfang').value, moms: document.getElementById('pkMoms').value};
   try {
     const r = await api('/api/aftale/' + NR + '/proeve', valg);
-    if (!r.ok) { besked(m, '<b>STOP:</b> ' + esc(r.fejl) + '<div class="small" style="margin-top:6px">Log: ' + esc(r.log) + '</div>', 'err'); e.target.disabled = false; return; }
+    if (!r.ok) { besked(m, '<b>STOP:</b> ' + esc(r.fejl).replace(/\\n/g, '<br>') + '<div class="small" style="margin-top:6px">Log: ' + esc(r.log) + '</div>', 'err'); e.target.disabled = false; return; }
     const res = r.resultat, af = r.afstemning, hi = r.historik, k = r.kilde;
     const god = af.ok && !res.blokeringer.length && !hi.forskelle && !hi.blokeringer.length && r.originaler.uroert;
     let h = '<div style="font-size:16px;margin-bottom:8px" class="' + (god ? 'ok' : 'warn') + '">' + (god ? 'PRØVEKONVERTERING OK' : 'PRØVEKONVERTERING – SE BEMÆRKNINGER') + '</div>';

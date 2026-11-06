@@ -50,7 +50,8 @@ test('KLAR: konti og momskoder findes, kladden er tom, regnskabsår dækker; res
   const r = await kontrol('2465930', st, { api: eco() });
   assert.equal(r.firmanavn, 'Testfirma 2465930 ApS');
   assert.equal(r.status, 'KONTROLLER', JSON.stringify(r.fund)); // U og EUv på linjer uden mapping (kun betydning ved BRUTTO)
-  assert.deepEqual(r.fund.map(f => f.omraade), ['Moms']);
+  assert.deepEqual(r.fund.map(f => f.omraade), ['Moms', 'Moms (brutto)']);
+  assert.match(r.fund[1].tekst, /EUv, U\./);
   assert.deepEqual(r.konti.mangler, []);
   assert.deepEqual([r.kladde.nummer, r.kladde.linjer], [3, 0]);
   assert.ok(fs.existsSync(r.logFil) && r.logFil.startsWith(path.join(st.work, 'kontrol')));
@@ -81,6 +82,7 @@ test('MappingKilde: kontomapping og momsmapping bruges; dubletter giver STOP', a
   assert.equal(r.status, 'KLAR', JSON.stringify(r.fund));
   assert.deepEqual(r.moms.map(m => [m.uniconta, m.economic, m.maade]), [['EUv', 'IVEU', 'mapped'], ['U', 'U25', 'mapped']]);
   assert.deepEqual([r.mappingKilde.konti, r.mappingKilde.moms], [1, 3]);
+  assert.deepEqual(r.moms.map(m => [m.uniconta, m.brutto, m.bruttoMapping]), [['EUv', 'ok', 'IVEU'], ['U', 'ok', 'U25']]);
   await lavMappingKilde(fil, { Konti: [['UnicontaKonto', 'EconomicKonto'], ['7000', '7010'], ['7000', '7020']] });
   assert.throws(() => laesMappinger(fil), /Dubleret nøgle '7000'/);
   fs.rmSync(fil);
@@ -103,4 +105,15 @@ test('kontrollen sender kun GET til e-conomic', async () => {
   globalThis.fetch = (url, o = {}) => { metoder.add(o.method || 'GET'); return orig(url, o); };
   try { await kontrol('2465930', st, { api: eco() }); } finally { globalThis.fetch = orig; }
   assert.deepEqual([...metoder], ['GET']);
+});
+
+test('brutto kræver valgt EconomicVærdi, også når koden findes i e-conomic (som motoren)', async () => {
+  const fil = mappingFil(st, '2465930');
+  await lavMappingKilde(fil, { Moms: [['Kildeværdi', 'EconomicVærdi'], ['EUv', 'FINDESIKKE']] });
+  const r = await kontrol('2465930', st, { api: eco({ konti: ['1000', '5600', '7000'] }) });
+  const m = Object.fromEntries(r.moms.map(x => [x.uniconta, x.brutto]));
+  assert.equal(m.EUv, 'ugyldig');
+  assert.equal(m.U, 'mangler');
+  assert.match(r.fund.find(f => f.omraade === 'Moms (brutto)').tekst, /EUv \(FINDESIKKE findes ikke i e-conomic\), U\./);
+  fs.rmSync(fil);
 });

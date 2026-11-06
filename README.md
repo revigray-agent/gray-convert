@@ -3,7 +3,7 @@
 Konverteringsmotor i GRAY Finans (Uniconta → e-conomic). Afløser EconAgent, som kører videre, indtil Convert kan det samme.
 Krav, beslutninger og status står i `PROJEKT.md`.
 
-## Hvad kan den? (v0.4.2)
+## Hvad kan den? (v0.4.3)
 
 - Forside med valg af e-conomic-aftale.
 - Engangskopi af adgangen fra EconAgent: agentens login, AppSecretToken og alle verificerede aftaletokens. EconAgent ændres ikke.

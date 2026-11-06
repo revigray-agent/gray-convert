@@ -93,11 +93,17 @@ export async function kontrol(aftale, stier, { api } = {}) {
   for (const k of manglendeKonti) tael(k.moms, 'nyeKonti');
   const moms = [...kodeBrug.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([kode, brug]) => {
     const r = resolveVat(kode, gyldige, mapping.vats.get(kode));
-    return { uniconta: kode, economic: r.code, ok: r.safe, maade: r.mode, tekst: r.reason, ...brug };
+    // Ved BRUTTO kræver motoren altid en valgt EconomicVærdi i MappingKilde/Moms, også når koden findes i e-conomic
+    // (econagent/Program/UnicontaImport/gross-vat.mjs, applyGrossVat). Vises separat, så kontrollen svarer til motoren.
+    const valgt = clean(mapping.vats.get(kode)?.EconomicVærdi);
+    const brutto = !brug.linjer ? 'ikke relevant' : !valgt ? 'mangler' : gyldige.has(valgt) ? 'ok' : 'ugyldig';
+    return { uniconta: kode, economic: r.code, ok: r.safe, maade: r.mode, tekst: r.reason, bruttoMapping: valgt, brutto, ...brug };
   });
   const momsStop = moms.filter(m => !m.ok && m.nyeKonti), momsBrutto = moms.filter(m => !m.ok && !m.nyeKonti);
   if (momsStop.length) fund.push({ niveau: 'STOP', omraade: 'Moms', tekst: `Momskoder på konti, der skal oprettes, kan ikke mappes sikkert: ${momsStop.map(m => m.uniconta).join(', ')}` });
   if (momsBrutto.length) fund.push({ niveau: 'KONTROLLER', omraade: 'Moms', tekst: `Momskoder på linjer uden sikker mapping: ${momsBrutto.map(m => m.uniconta).join(', ')}. Har kun betydning ved BRUTTO (import med momskoder).` });
+  const bruttoMangler = moms.filter(m => m.brutto === 'mangler' || m.brutto === 'ugyldig');
+  if (bruttoMangler.length) fund.push({ niveau: 'KONTROLLER', omraade: 'Moms (brutto)', tekst: `Ved BRUTTO skal EconomicVærdi være udfyldt i MappingKilde, fanen Moms, for: ${bruttoMangler.map(m => m.uniconta + (m.brutto === 'ugyldig' ? ` (${m.bruttoMapping} findes ikke i e-conomic)` : '')).join(', ')}. Netto påvirkes ikke.` });
 
   // Kladde: præcis én med det aftalte navn. Indhold læses, men ændres ikke.
   const navn = IMPORT.kladdenavn;
