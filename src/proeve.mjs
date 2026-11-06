@@ -13,7 +13,7 @@ import { selectInputFiles } from '../econagent/Program/UnicontaImport/uniconta-p
 import { SCOPES } from '../econagent/Program/src/conversion-options.mjs';
 import { historikFil } from './efterkontrol.mjs';
 import { publishFile } from '../econagent/Program/src/durable-store.mjs';
-import { mappingFil, laesMappinger } from './kontrol.mjs';
+import { mappingFil, laesMappinger, IMPORT } from './kontrol.mjs';
 import { fortolkDato } from './dato.mjs';
 
 const HER = path.dirname(fileURLToPath(import.meta.url));
@@ -58,7 +58,8 @@ function lavSandkasse(aftale, stier, art) {
   fs.mkdirSync(agentData, { recursive: true });
   fs.cpSync(path.join(ECONAGENT, 'EconStamdata'), path.join(sandkasse, 'EconStamdata'), { recursive: true });
   fs.mkdirSync(path.join(sandkasse, 'UnicontaImport'), { recursive: true });
-  fs.copyFileSync(path.join(ECONAGENT, 'Program', 'UnicontaImport', 'Update-MappingWorkbook.ps1'), path.join(sandkasse, 'UnicontaImport', 'Update-MappingWorkbook.ps1'));
+  for (const ps of ['Update-MappingWorkbook.ps1', 'Export-PreviewWorkbook.ps1', 'Read-AccountImportTemplate.ps1'])
+    fs.copyFileSync(path.join(ECONAGENT, 'Program', 'UnicontaImport', ps), path.join(sandkasse, 'UnicontaImport', ps));
   const originaler = { mapping: mappingFil(stier, aftale), historik: historikFil(stier, aftale) };
   const foer = { mapping: digest(originaler.mapping), historik: digest(originaler.historik) };
   if (foer.mapping) fs.copyFileSync(originaler.mapping, path.join(agentData, `MappingKilde-${aftale}.xlsx`));
@@ -161,4 +162,67 @@ export async function proevekonvertering(aftale, stier, valg = {}, { vaelgInput 
   } finally {
     igang.delete(aftale);
   }
+}
+
+// v0.5.1: Kontrol af kunder, leverandører, konti og betalingsbetingelser med EconAgents dashboard (conversion-dashboard.mjs).
+// e-conomic læses (GET) af serveren og gives til motoren som fil i sandkassen (slettes efter kørslen).
+// Resultat: Dashboard.xlsx og EconAgents importfiler i kundens output\Stamdata til e-conomic. Tidligere indhold i den mappe
+// flyttes til work\arkiv\stamdata-<tid> (intet slettes). Der skrives intet til e-conomic, og MappingKilde/ImportHistorik er urørte.
+export const STAMDATA_MAPPE = 'Stamdata til e-conomic';
+export async function kontrolStamdata(aftale, stier, economic, { vaelgInput = selectInputFiles, excelMinutter = 15, omfang = 'full' } = {}) {
+  aftale = String(aftale);
+  startKoersel(aftale, 'en kontrol af stamdata');
+  const start = Date.now();
+  let ecoFil = null;
+  try {
+    const filer = vaelgInput(stier.input);
+    if (!filer.backupZipPath) throw new Error('STOP: Uniconta Totalbackup-ZIP mangler i input-mappen.');
+    const { korsel, sandkasse, originaler, foer } = lavSandkasse(aftale, stier, 'stamdata');
+    ecoFil = path.join(sandkasse, 'economic.json');
+    fs.writeFileSync(ecoFil, JSON.stringify(economic), 'utf8');
+    const jobFil = path.join(sandkasse, 'job.json');
+    fs.writeFileSync(jobFil, JSON.stringify({ tilstand: 'stamdata', sandkasse, csvPath: filer.csvPath, backupZip: filer.backupZipPath, economicFil: ecoFil, kladdenavn: IMPORT.kladdenavn, excelMinutter }, null, 2), 'utf8');
+    const logFil = path.join(sandkasse, 'koersel.log');
+    const kode = await koer(jobFil, motorEnv(aftale, { ECONAGENT_IMPORT_SCOPE: omfang, ECONAGENT_VAT_MODE: 'net', ECONAGENT_DATE_FROM: '', ECONAGENT_DATE_TO: '' }), logFil);
+    const resultatFil = path.join(sandkasse, 'resultat.json');
+    const r = fs.existsSync(resultatFil) ? JSON.parse(fs.readFileSync(resultatFil, 'utf8')) : { ok: false, fejl: `Motoren stoppede uden resultat (kode ${kode}). Se ${logFil}` };
+    const uroert = digest(originaler.mapping) === foer.mapping && digest(originaler.historik) === foer.historik;
+    const samlet = { ...r, korsel, mappe: sandkasse, log: logFil, filer: [], uroert, varighedSek: 0 };
+    if (r.ok) {
+      const maal = path.join(stier.output, STAMDATA_MAPPE);
+      if (fs.existsSync(maal) && fs.readdirSync(maal).length) {
+        const arkiv = path.join(stier.work, 'arkiv', `stamdata-${korsel}`);
+        fs.mkdirSync(path.dirname(arkiv), { recursive: true });
+        fs.renameSync(maal, arkiv);
+        samlet.arkiveret = arkiv;
+      }
+      fs.mkdirSync(maal, { recursive: true });
+      for (const f of r.filer || []) {
+        const kilde = path.join(sandkasse, f.sandkasse);
+        fs.copyFileSync(kilde, path.join(maal, f.navn));
+        if (digest(kilde) !== digest(path.join(maal, f.navn))) throw new Error(`STOP: ${f.navn} kunne ikke kopieres korrekt.`);
+        samlet.filer.push({ ...f, sti: path.join(maal, f.navn) });
+      }
+      samlet.mappeOutput = maal;
+    }
+    samlet.varighedSek = Math.round((Date.now() - start) / 1000);
+    fs.writeFileSync(resultatFil, JSON.stringify(samlet, null, 2), 'utf8');
+    if (!uroert) throw new Error(`STOP: Kundens MappingKilde eller ImportHistorik blev ændret under kontrollen. Se ${resultatFil}`);
+    return samlet;
+  } finally {
+    if (ecoFil) fs.rmSync(ecoFil, { force: true });
+    igang.delete(aftale);
+  }
+}
+
+// Seneste stamdatakontrol (til visning ved sideindlæsning). Returnerer null, hvis der ingen er.
+export function senesteStamdata(stier) {
+  const rod = path.join(stier.work, 'stamdata');
+  if (!fs.existsSync(rod)) return null;
+  for (const d of fs.readdirSync(rod).sort().reverse()) {
+    const f = path.join(rod, d, 'resultat.json');
+    if (!fs.existsSync(f)) continue;
+    try { const r = JSON.parse(fs.readFileSync(f, 'utf8')); if (r.korsel) return r; } catch { /* ufuldstændig kørsel springes over */ }
+  }
+  return null;
 }

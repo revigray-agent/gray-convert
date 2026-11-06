@@ -1,4 +1,5 @@
 // GRAY Convert – vagt omkring EconAgents Excel-trin (v0.4.1).
+// EconAgent bruger Excel via PowerShell til MappingKilde, Excel-dashboardet og kontoplan-skabelonen.
 // EconAgent gemmer MappingKilde via Excel (UnicontaImport/Update-MappingWorkbook.ps1) med spawnSync og 2 minutters
 // tidsgrænse. Ved en ny aftale skal hele arket udfyldes, og det tager længere tid. Når tidsgrænsen rammes, stopper
 // Node PowerShell, men Excel bliver hængende med den midlertidige fil åben, og den egentlige fejl skjules af en
@@ -13,11 +14,12 @@
 import cp from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 
-const SCRIPT = 'update-mappingworkbook.ps1';
+// EconAgents Excel-scripts: MappingKilde, Excel-dashboard og læsning af kontoplan-skabelonen (v0.5.1)
+const SCRIPTS = ['update-mappingworkbook.ps1', 'export-previewworkbook.ps1', 'read-accountimporttemplate.ps1'];
 const original = cp.spawnSync;
 
 export function erExcelScript(cmd, args) {
-  return /powershell(\.exe)?$/i.test(String(cmd)) && Array.isArray(args) && args.some(a => String(a).toLowerCase().endsWith(SCRIPT));
+  return /powershell(\.exe)?$/i.test(String(cmd)) && Array.isArray(args) && args.some(a => SCRIPTS.some(sc => String(a).toLowerCase().endsWith(sc)));
 }
 
 // Kørende EXCEL.EXE-processer (kun Windows). Returnerer et Set af PID'er.
@@ -35,7 +37,8 @@ export function lavVagt({ tidsgraense = 15 * 60 * 1000, log = () => {}, spawn = 
     if (!erExcelScript(cmd, args)) return spawn(cmd, args, opts);
     const foer = pids();
     const start = Date.now();
-    log(`Excel: udfylder MappingKilde (tidsgrænse ${Math.round(tidsgraense / 60000)} min) …`);
+    const navn = String(args.find(a => SCRIPTS.some(sc => String(a).toLowerCase().endsWith(sc))) || '').split(/[\\/]/).pop();
+    log(`Excel: ${navn} (tidsgrænse ${Math.round(tidsgraense / 60000)} min) …`);
     const r = spawn(cmd, args, { ...opts, timeout: tidsgraense });
     const fejlede = Boolean(r.error) || r.status !== 0;
     // Nye Excel-processer skal være væk. Efter et vellykket kald får Excel lidt tid til at lukke selv.
@@ -46,7 +49,7 @@ export function lavVagt({ tidsgraense = 15 * 60 * 1000, log = () => {}, spawn = 
     const sek = Math.round((Date.now() - start) / 1000);
     if (r.error && /ETIMEDOUT/i.test(String(r.error.code || r.error.message))) {
       log(`Excel: tidsgrænsen blev nået efter ${sek} sek.`);
-      return { ...r, status: 1, error: undefined, stderr: `Excel nåede ikke at udfylde MappingKilde inden for ${Math.round(tidsgraense / 60000)} minutter. Den permanente fil er ikke ændret.` };
+      return { ...r, status: 1, error: undefined, stderr: `Excel (${navn}) blev ikke færdig inden for ${Math.round(tidsgraense / 60000)} minutter. Ingen permanent fil er ændret.` };
     }
     log(`Excel: ${fejlede ? 'fejl' : 'færdig'} efter ${sek} sek.`);
     return r;

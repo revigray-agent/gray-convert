@@ -17,6 +17,8 @@ function miljoe({ svar, efter = [[]] }) {
 test('kun EconAgents MappingKilde-script fanges', () => {
   assert.equal(erExcelScript(...PS), true);
   assert.equal(erExcelScript('powershell.exe', ['-File', 'C:\\x\\List-ZipEntries.ps1']), false);
+  assert.equal(erExcelScript('powershell.exe', ['-File', 'C:\\x\\Export-PreviewWorkbook.ps1']), true);
+  assert.equal(erExcelScript('powershell.exe', ['-File', 'C:\\x\\Read-AccountImportTemplate.ps1']), true);
   assert.equal(erExcelScript('node', ['x.mjs']), false);
   const { vagt, kald } = miljoe({ svar: { status: 0 } });
   vagt('tasklist.exe', [], { a: 1 });
@@ -38,7 +40,7 @@ test('tidsgrænse: kun den nye Excel-proces lukkes, og fejlen siger tidsgrænse'
   assert.deepEqual(lukket, [7], 'Excel-proces 1 fandtes før og røres ikke');
   assert.equal(r.status, 1);
   assert.equal(r.error, undefined);
-  assert.match(r.stderr, /inden for 1 minutter/);
+  assert.match(r.stderr, /Update-MappingWorkbook\.ps1\) blev ikke færdig inden for 1 minutter/);
 });
 
 test('Excel der hænger efter et vellykket kald lukkes', () => {

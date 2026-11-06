@@ -315,17 +315,67 @@ async function trin4() {
     else if (k.linjer) punkt('warn', 'Kassekladde', pl('\\'' + esc(k.navn) + '\\' (nr. ' + esc(k.nummer) + ') indeholder ' + k.linjer + ' linjer. En import kræver en tom kladde.', 'Hvis linjerne er en tidligere import, så kør Efterkontrol under Værktøjer og bogfør dem i e-conomic, før næste import.', '', true));
     else punkt('ok', 'Kassekladde', '\\'' + esc(k.navn) + '\\' (nr. ' + esc(k.nummer) + ') er tom.');
     // Kunder og leverandører
-    punkt('graa', 'Kunder og leverandører', 'Kontrolleres i næste version (v0.5.1) – med EconAgents importfil til dem, der mangler i e-conomic.');
-    krop(4).innerHTML = linjer.join('') + '<div class="row" style="margin-top:10px"><button id="igen4">Kontrollér igen</button>' + aabnKnap('sti', 'Åbn kontrolrapporten', r.logFil) + '</div>';
+    krop(4).innerHTML = linjer.join('') + '<div id="stamdataPunkt"></div><div class="row" style="margin-top:10px"><button id="igen4">Kontrollér igen</button>' + aabnKnap('sti', 'Åbn kontrolrapporten', r.logFil) + '</div>';
     document.getElementById('igen4').onclick = e => { e.stopPropagation(); koerAlt(); };
-    const fejl = linjer.filter(l => l.includes('punkt s-err')).length;
-    saet(4, vaerst, fejl ? fejl + ' skal rettes i e-conomic' : vaerst === 'warn' ? 'bør tjekkes' : 'klar');
+    TRIN4 = { fejl: linjer.filter(l => l.includes('punkt s-err')).length, vaerst };
+    let seneste = null; try { seneste = await api('/api/aftale/' + NR + '/stamdata-seneste', {}); } catch {}
+    visStamdata(seneste && !seneste.ingen ? seneste : null);
     trin3moms(r);
   } catch (err) {
     krop(4).innerHTML = pl(esc(err.message), 'Ret fejlen og tryk "Kontrollér igen".', '<button id="igen4">Kontrollér igen</button>');
     document.getElementById('igen4').onclick = e => { e.stopPropagation(); koerAlt(); };
     saet(4, 'err', 'kontrollen kunne ikke køre');
   }
+}
+
+let TRIN4 = { fejl: 0, vaerst: 'ok' };
+function saet4(stamFejl, stamUkendt) {
+  const fejl = TRIN4.fejl + (stamFejl ? 1 : 0);
+  const st = fejl ? 'err' : (TRIN4.vaerst === 'warn' || stamUkendt) ? 'warn' : 'ok';
+  saet(4, st, fejl ? fejl + ' område(r) skal rettes' : stamUkendt ? 'kunder og leverandører er ikke kontrolleret' : TRIN4.vaerst === 'warn' ? 'bør tjekkes' : 'klar');
+}
+// Kunder, leverandører, konti og betalingsbetingelser (EconAgents dashboard). Kører kun på knaptryk (Excel, kan tage minutter).
+function visStamdata(r) {
+  const el = document.getElementById('stamdataPunkt'); if (!el) return;
+  const knap = '<button id="stamKnap">' + (r ? 'Kontrollér kunder og leverandører igen' : 'Kontrollér kunder, leverandører og betalingsbetingelser') + '</button>';
+  const hoved = (st, tekst) => '<div class="punkt s-' + st + '"><div>' + IKON[st] + ' <b>Kunder, leverandører og betalingsbetingelser</b></div><div class="pTekst">' + tekst + '</div></div>';
+  if (!r) { el.innerHTML = hoved('warn', pl('Ikke kontrolleret endnu. Kontrollen bruger EconAgents dashboard og laver importfiler til det, der mangler i e-conomic. Den bruger Excel og kan tage et par minutter.', 'Tryk på knappen.', knap, true)) + '<div id="stamMsg"></div>'; bindStam(); saet4(false, true); return; }
+  if (!r.ok) { el.innerHTML = hoved('err', pl(esc(r.fejl).replace(/\\n/g, '<br>'), 'Luk evt. Excel-filer fra aftalen og prøv igen. Fortsætter fejlen, så send loggen.', knap + aabnKnap('sti', 'Åbn loggen', r.log))) + '<div id="stamMsg"></div>'; bindStam(); saet4(true); return; }
+  const tid = String(r.korsel || '').replace('T', ' ').slice(0, 16);
+  const tabel = (rows, felter, navne) => rows.length ? '<table style="margin-top:6px"><tr>' + navne.map(n => '<th>' + n + '</th>').join('') + '</tr>' + rows.map(x => '<tr>' + felter.map(f => '<td>' + esc(x[f]) + '</td>').join('') + '</tr>').join('') + '</table>' : '';
+  const fil = navn => (r.filer || []).find(f => f.navn.startsWith(navn));
+  const filKnap = f => f ? aabnKnap('sti', 'Åbn ' + esc(f.navn), f.sti) : '';
+  const dele = [];
+  const sd = r.stamdata || {};
+  const part = (titel, liste, tal, filnavn, gruppetekst) => {
+    if (!liste.length) return '<div class="small">✅ ' + titel + ': alle findes i e-conomic med rigtig gruppe og betalingsbetingelse.</div>';
+    const f = fil(filnavn);
+    const mangler = liste.filter(x => x.Status === 'MANGLER').length;
+    return pl(liste.length + ' ' + titel.toLowerCase() + ' skal rettes' + (mangler ? ' – heraf ' + mangler + ' mangler i e-conomic (' + (tal?.ready || 0) + ' klar i importfil' + (tal?.review ? ', ' + tal.review + ' kræver kontrol af ' + gruppetekst : '') + ')' : '') + '.',
+      (f ? 'Importér filen ' + esc(f.navn) + ' i e-conomic. ' : '') + (tal?.review ? 'Opret de ' + tal.review + ', der ikke er med i filen, manuelt. ' : '') + 'Linjer med "FORKERT GRUPPE" eller betalingsbetingelse rettes på kunden/leverandøren i e-conomic. Tryk derefter "Kontrollér igen".',
+      filKnap(f)) + tabel(liste, ['UnicontaNr', 'EconomicNr', 'Navn', 'Status', 'Handling'], ['Uniconta', 'e-conomic', 'Navn', 'Status', 'Handling']);
+  };
+  dele.push(part('Leverandører', r.lister.kreditorer, sd.leverandoerer, 'EconAgent-leverandoerer-import', 'gruppe, momszone eller betalingsbetingelse'));
+  dele.push(part('Kunder', r.lister.debitorer, sd.kunder, 'EconAgent-kunder-import', 'gruppe, momszone eller betalingsbetingelse'));
+  if (r.lister.betaling.length) dele.push(pl(r.lister.betaling.length + ' betalingsbetingelse(r) fra Uniconta har ingen sikker modpart i e-conomic.', 'Opret betalingsbetingelsen i e-conomic, eller skriv e-conomic-nummeret i MappingKilde (fanen Betaling, kolonnen EconomicNr).', aabnKnap('mappingkilde', 'Åbn MappingKilde')) + tabel(r.lister.betaling, ['UnicontaNr', 'UnicontaNavn', 'Forslag', 'Status'], ['Uniconta', 'Navn', 'Forslag i e-conomic', 'Status']));
+  if (sd.konti && sd.konti.missing) { const f = fil('EconAgent-kontoplan-import'); dele.push(pl(sd.konti.missing + ' konti mangler i e-conomic (' + sd.konti.ready + ' klar i importfil).', (f ? 'Importér ' + esc(f.navn) + ' i e-conomic' : 'Opret kontiene i e-conomic') + ', eller map dem i MappingKilde (fanen Konti).', filKnap(f) + filKnap(fil('EconAgent-sumkonti-import')))); }
+  const kendt = /debitorer|kreditorer|betalingsbetingelse|finanskonti|regnskabsår|kassekladde|Kontoplan/i;
+  const andre = (r.blokeringer || []).filter(b => !kendt.test(b));
+  if (andre.length) dele.push(pl(andre.map(esc).join('<br>'), 'Se fanen Dashboard i Dashboard.xlsx for detaljer.', ''));
+  const fejl = (r.lister.kreditorer.length + r.lister.debitorer.length + r.lister.betaling.length + (sd.konti?.missing || 0) + andre.length) > 0;
+  const filer = (r.filer || []).map(f => '<li>' + esc(f.navn) + ' <span class="small">– ' + esc(f.beskrivelse) + '</span></li>').join('');
+  el.innerHTML = hoved(fejl ? 'err' : 'ok', '<div class="small">Kontrolleret ' + esc(tid) + ' · ' + (r.lister.antal.kreditorer) + ' leverandører og ' + (r.lister.antal.debitorer) + ' kunder i Uniconta' + (r.arkiveret ? ' · tidligere filer flyttet til arkiv' : '') + '</div>' + dele.join('') +
+    (filer ? '<div style="margin-top:8px"><b>Filer i ' + esc(r.mappeOutput) + ':</b><ul style="margin:4px 0">' + filer + '</ul></div>' : '') +
+    '<div class="row" style="margin-top:8px">' + knap + (r.mappeOutput ? aabnKnap('sti', 'Åbn mappen med filerne', r.mappeOutput) : '') + filKnap(fil('Dashboard.xlsx')) + '</div>') + '<div id="stamMsg"></div>';
+  bindStam(); saet4(fejl);
+}
+function bindStam() {
+  const k = document.getElementById('stamKnap'); if (!k) return;
+  k.onclick = async (e) => {
+    e.stopPropagation(); k.disabled = true; besked(document.getElementById('stamMsg'), '⏳ Kontrollerer mod e-conomic og laver importfiler (Excel) … kan tage et par minutter.');
+    try { visStamdata(await api('/api/aftale/' + NR + '/stamdata', {})); }
+    catch (err) { besked(document.getElementById('stamMsg'), esc(err.message), 'err'); k.disabled = false; }
+  };
 }
 
 let KOERER = false;

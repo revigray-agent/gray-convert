@@ -119,3 +119,27 @@ test('meldingen siger, hvad der allerede kører', async () => {
   await assert.rejects(opretMappingKilde(A, st, { vaelgInput }), /allerede en prøvekonvertering/);
   await b;
 });
+
+const tomEco = (ekstra = {}) => ({ ecoAccounts: [], ecoYears: [], journals: [{ journalNumber: 8, name: 'EconAgent' }], customers: [], suppliers: [], customerGroups: [], supplierGroups: [], economicPaymentTerms: [], economicVatAccounts: [], ...ekstra });
+
+test('stamdata (EconAgents dashboard): blokeringer, filer i output og intet ændret hos kunden', async () => {
+  const { kontrolStamdata, STAMDATA_MAPPE } = await import('../src/proeve.mjs');
+  process.env.GRAY_CONVERT_TEST_EKSPORT = '1';
+  const st = kunde('k8', { historik: false });
+  const mk = path.join(st.aftaleMappe, `MappingKilde-${A}.xlsx`), foer = sha(mk);
+  const r = await kontrolStamdata(A, st, tomEco(), { vaelgInput, omfang: 'finance' });
+  assert.equal(r.ok, true, r.fejl);
+  assert.equal(r.uroert, true);
+  assert.equal(sha(mk), foer);
+  assert.ok(r.blokeringer.some(b => /finanskonti mangler/.test(b)), JSON.stringify(r.blokeringer));
+  assert.ok(r.blokeringer.some(b => /regnskabsår mangler/.test(b)));
+  assert.ok(r.lister.konti.length > 0);
+  const maal = path.join(st.output, STAMDATA_MAPPE);
+  assert.equal(r.mappeOutput, maal);
+  assert.ok(r.filer.some(f => f.navn === 'Dashboard.xlsx') && r.filer.every(f => fs.existsSync(f.sti)));
+  assert.equal(fs.existsSync(path.join(r.mappe, 'economic.json')), false, 'e-conomic-data slettes efter kørslen');
+  // Anden kørsel: tidligere indhold flyttes til work\arkiv (intet slettes)
+  const r2 = await kontrolStamdata(A, st, tomEco(), { vaelgInput, omfang: 'finance' });
+  assert.ok(r2.arkiveret && fs.existsSync(path.join(r2.arkiveret, 'Dashboard.xlsx')));
+  delete process.env.GRAY_CONVERT_TEST_EKSPORT;
+});

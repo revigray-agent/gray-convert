@@ -39,6 +39,11 @@ Opbygningen er den samme som i EconAgent: `Program` (koden) og `EconStamdata` (s
 | `4dda83a77e818f6c31fef707af14fe3869218aef3c20486682b65f8831158340` | `src/reskontro-hf2.mjs` |
 | `a1afca5e6e05ab15b6918bc17b4435ba2927099d4bdbfd35c1e4e842df7a6c80` | `src/source-snapshots.mjs` |
 | `a4b26d630336d1a336bc34f89026e86ee7e8631aa1ea1af5d683d1362a120e0f` | `src/uniconta-masterdata.mjs` |
+| `43c9fe1a3244f2292480000a355d29681dc538d91c9720278fc209c3881fbed7` | `UnicontaImport/Export-PreviewWorkbook.ps1` |
+| `56a538349e637e6b78a7717c9d8a45b9b6ee62c0c3bd95689d10ed1dc0b482c0` | `UnicontaImport/Read-AccountImportTemplate.ps1` |
+| `0097ed460e2c89b9bbb2527063a3fe72056e6d1045f03a83404a3bc147e7a8ef` | `src/conversion-dashboard.mjs` |
+| `752b439f25e2548d82ebc59981274aed69ec6833fa584373df2ab1d9ac0adf6e` | `src/console-ui.mjs` |
+| `19518cc1cf6b716ace31a6f306ddb955120d0e2b157295fa176f92ea40e951f9` | `src/status-report.mjs` |
 
 ## Standarder (EconStamdata)
 

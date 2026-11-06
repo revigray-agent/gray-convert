@@ -25,6 +25,68 @@ const oere = n => Math.round(Number(n) * 100);
 const { aktiverVagt } = await import('./excel-vagt.mjs');
 aktiverVagt({ tidsgraense: job.excelMinutter ? job.excelMinutter * 60000 : undefined, log: t => console.log(t) });
 
+if (job.tilstand === 'stamdata') {
+  // Samme forløb som EconAgents conversion-dashboard main(), men e-conomic-data kommer fra Convert (læst med GET).
+  try {
+    const cp = (await import('node:child_process')).default;
+    const { agreementPaths } = await import('../econagent/Program/src/paths.mjs');
+    const { prepareReskontroConversion, writeReskontroOutputs } = await import('../econagent/Program/src/conversion-engine.mjs');
+    const { inspectImportHistory, removePreviouslyImportedVoucherGroups } = await import('../econagent/Program/src/import-history.mjs');
+    const { loadPaymentMappings, loadAccountMappings } = await import('../econagent/Program/src/mapping-store.mjs');
+    const { writeConversionDashboard } = await import('../econagent/Program/src/conversion-dashboard.mjs');
+    const root = job.sandkasse, aftale = process.env.ECONAGENT_AGREEMENT;
+    const p = agreementPaths(root, aftale);
+    if (path.resolve(p.installRoot) !== path.resolve(root)) throw new Error('STOP: Sandkassen blev ikke brugt som installationsrod.');
+    const eco = JSON.parse(fs.readFileSync(job.economicFil, 'utf8'));
+    const workDir = path.join(p.workDir, 'dashboard-data');
+    const conversion = prepareReskontroConversion({ root, csvPath: job.csvPath, backupZip: job.backupZip, workDir });
+    const sm = conversion.sourceMasterdata;
+    const historyCheck = inspectImportHistory(root, aftale, conversion);
+    if (!historyCheck.blockers.length) removePreviouslyImportedVoucherGroups(root, aftale, conversion);
+    writeReskontroOutputs({ conversion, workDir, agreement: aftale, root });
+    const specFil = path.join(root, 'dashboard-spec.json');
+    // EconAgents eget hook til at lave Excel-filen: samme PowerShell-script, men under Excel-vagten, og specifikationen gemmes til visning.
+    const exportWorkbook = (jsonPath, temporary) => {
+      fs.copyFileSync(jsonPath, specFil);
+      if (process.platform !== 'win32') {
+        if (process.env.GRAY_CONVERT_TEST_EKSPORT === '1') { fs.writeFileSync(temporary, Buffer.alloc(2048, 1)); return; }
+        throw new Error('Excel-dashboardet kan kun laves på Windows med Excel.');
+      }
+      const r = cp.spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'UnicontaImport', 'Export-PreviewWorkbook.ps1'), '-JsonPath', jsonPath, '-OutputPath', temporary], { encoding: 'utf8', windowsHide: true });
+      if (r.error || r.status !== 0) throw new Error(`Dashboard kunne ikke oprettes: ${String(r.stderr || r.stdout || r.error?.message).trim()}`);
+    };
+    const result = writeConversionDashboard({ root, agreement: aftale, csvPath: job.csvPath, conversion, ...eco, sourceAccountMasterRows: sm.accounts, sourcePaymentTerms: sm.paymentTerms, targetJournalName: job.kladdenavn, savedPaymentMappings: loadPaymentMappings(root, aftale), savedAccountMappings: loadAccountMappings(root, aftale), historyCheck, sourceCompany: conversion.sourceCompany, exportWorkbook });
+    const spec = JSON.parse(fs.readFileSync(specFil, 'utf8'));
+    const ark = navn => { const sh = spec.sheets.find(x => x.name === navn); return sh ? sh.rows.map(r => Object.fromEntries(sh.headers.map((h, i) => [h, r[i]]))) : []; };
+    const vaelg = (rows, felter) => rows.slice(0, 100).map(r => Object.fromEntries(felter.map(f => [f, r[f] ?? ''])));
+    const partFelter = ['UnicontaNr', 'EconomicNr', 'Navn', 'Status', 'Handling'];
+    const lister = {
+      debitorer: vaelg(ark('Debitorer').filter(r => r.Status !== 'OK'), partFelter),
+      kreditorer: vaelg(ark('Kreditorer').filter(r => r.Status !== 'OK'), partFelter),
+      konti: vaelg(ark('Manglende konti'), ['UnicontaKonto', 'EconomicKonto', 'UnicontaKontonavn', 'Importrolle', 'Handling']),
+      betaling: vaelg(ark('Betalingsbetingelser').filter(r => !/^OK|GEMT|MAPPING OK/i.test(String(r.Status))), ['UnicontaNr', 'UnicontaNavn', 'EconomicNr', 'EconomicNavn', 'Forslag', 'Status', 'Handling']),
+      antal: { debitorer: ark('Debitorer').length, kreditorer: ark('Kreditorer').length },
+    };
+    const md = result.masterdata, filer = [];
+    const rel = f => path.relative(root, f);
+    filer.push({ navn: 'Dashboard.xlsx', sandkasse: rel(result.xlsxPath), beskrivelse: 'EconAgents dashboard med alle kontroller (til gennemsyn)' });
+    if (md.supplierFile) filer.push({ navn: path.basename(md.supplierFile), sandkasse: rel(md.supplierFile), beskrivelse: `Leverandører til import i e-conomic (${md.suppliers.ready})` });
+    if (md.customerFile) filer.push({ navn: path.basename(md.customerFile), sandkasse: rel(md.customerFile), beskrivelse: `Kunder til import i e-conomic (${md.customers.ready})` });
+    if (md.accountImportFile) filer.push({ navn: path.basename(md.accountImportFile), sandkasse: rel(md.accountImportFile), beskrivelse: `Konti til import i e-conomic (${md.accounts.ready})` });
+    const sum = path.join(p.outputDir, `EconAgent-sumkonti-import-${aftale}.csv`);
+    if (fs.existsSync(sum)) filer.push({ navn: path.basename(sum), sandkasse: rel(sum), beskrivelse: 'Sum- og overskriftskonti til import (valgfrit)' });
+    if (md.supplierContactFile) filer.push({ navn: path.basename(md.supplierContactFile), sandkasse: rel(md.supplierContactFile), beskrivelse: `Kontaktpersoner til leverandører (${md.contacts.suppliers})` });
+    if (md.customerContactFile) filer.push({ navn: path.basename(md.customerContactFile), sandkasse: rel(md.customerContactFile), beskrivelse: `Kontaktpersoner til kunder (${md.contacts.customers})` });
+    fs.writeFileSync(resultatFil, JSON.stringify({ ok: true, tilstand: 'stamdata', aftale, blokeringer: result.blockers, advarsler: result.warnings || [], stats: result.stats, stamdata: { kunder: md.customers, leverandoerer: md.suppliers, konti: md.accounts, betaling: md.paymentTerms }, lister, filer }, null, 2), 'utf8');
+  } catch (e) {
+    const { samlFejl } = await import('./fejltekst.mjs');
+    console.log(`STOP (fuld tekst): ${e.message}`);
+    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'stamdata', fejl: samlFejl(e.message), fejlFuld: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
+    process.exitCode = 1;
+  }
+  process.exit();
+}
+
 if (job.tilstand === 'moms') {
   try {
     const { agreementPaths } = await import('../econagent/Program/src/paths.mjs');

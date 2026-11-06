@@ -9,11 +9,11 @@ import * as L from './laas.mjs';
 import { migrerFraEconAgent } from './migrer.mjs';
 import * as K from './kunde.mjs';
 import { laesInput } from './input.mjs';
-import { kontrol, kopierMappingFraEconAgent, mappingFil, hentGyldigeMomskoder } from './kontrol.mjs';
+import { kontrol, kopierMappingFraEconAgent, mappingFil, hentGyldigeMomskoder, hentEconomicStamdata } from './kontrol.mjs';
 import { aabn } from './aaben.mjs';
 import { bilagsdiagnose, sammenlignKladde } from './diagnose.mjs';
 import { efterkontrol, kopierHistorikFraEconAgent, historikFil } from './efterkontrol.mjs';
-import { proevekonvertering, opretMappingKilde, gemMomsValg } from './proeve.mjs';
+import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, senesteStamdata } from './proeve.mjs';
 import { NAVN, VERSION, laasFil } from './stier.mjs';
 import { forside, aftaleSide } from './views.mjs';
 
@@ -118,6 +118,18 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
         return json(res, 200, await proevekonvertering(m[1], st, b));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/stamdata$/.exec(p))) {
+        await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        return json(res, 200, await kontrolStamdata(m[1], st, await hentEconomicStamdata(m[1])));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/stamdata-seneste$/.exec(p))) {
+        await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        return json(res, 200, senesteStamdata(st) || { ingen: true });
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/aaben$/.exec(p))) {
         const b = await laesJson(req);

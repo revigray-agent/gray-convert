@@ -73,6 +73,16 @@ export async function hentGyldigeMomskoder(aftale, { api } = {}) {
   return economicVatCodes(vatAccounts, accounts);
 }
 
+// Stamdata fra e-conomic til EconAgents dashboard (samme 9 GET-kald som EconAgents conversion-dashboard main). Kun læsning.
+export async function hentEconomicStamdata(aftale, { api } = {}) {
+  const c = creds(aftale);
+  await kontrollerAftale(aftale, c);
+  const hent = api || (sti => getCollection({ baseUrl: BASE(), path: sti, appSecretToken: c.app, agreementGrantToken: c.grant }));
+  const stier = { ecoAccounts: '/accounts', ecoYears: '/accounting-years', journals: '/journals', customers: '/customers', suppliers: '/suppliers', customerGroups: '/customer-groups', supplierGroups: '/supplier-groups', economicPaymentTerms: '/payment-terms', economicVatAccounts: '/vat-accounts' };
+  const svar = await Promise.all(Object.values(stier).map(hent));
+  return Object.fromEntries(Object.keys(stier).map((k, i) => [k, svar[i]]));
+}
+
 export async function kontrol(aftale, stier, { api } = {}) {
   const fund = [];  // { niveau: 'STOP'|'KONTROLLER', omraade, tekst }
   const c = creds(aftale);
