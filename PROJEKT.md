@@ -15,7 +15,7 @@ Gældende kilde til krav, beslutninger, status, kendte fejl og seneste fungerend
 
 **Kendte fejl:** ingen kendte i Convert. Om EconAgent 2.6.8, se afsnit 4a.
 
-**Observation (bilag, 6.11.2026):** Bilagsmotoren i EconAgent (`archive.mjs` `inspectInputs` og `source-csv.mjs`) kræver præcis én posterings-CSV i input, eksporteret fra Uniconta i Windows-1252. Den bruger **ikke** finansposterne fra Totalbackup. Ligger der en gammel CSV (fx kun 2025) i input, findes 2026-referencerne ikke. Det er en mulig forklaring på, at bilagene til 2026 ikke blev fundet for Nevola. Ikke verificeret. Finansposterne fra Totalbackup er UTF-8 og kan ikke læses direkte af bilagsmotoren. Convert laver derfor en Windows-1252-kopi til diagnosen.
+**Observation (bilag, 6.11.2026):** Bilagsmotoren i EconAgent (`archive.mjs` `inspectInputs` og `source-csv.mjs`) kræver præcis én posterings-CSV i input, eksporteret fra Uniconta i Windows-1252. Den bruger **ikke** finansposterne fra Totalbackup. Ligger der en gammel CSV (fx kun 2025) i input, findes 2026-referencerne ikke. **Verificeret 6.11.2026:** EconAgent 2.6.8 [3] BILAG for 2465930 stopper med "Input skal have praecis 1 postering-CSV. Fandt 0". Det er årsagen til, at bilagene til 2026 ikke blev tilknyttet. Finansposterne fra Totalbackup er UTF-8 og kan ikke læses direkte af bilagsmotoren. Convert laver derfor en Windows-1252-kopi til diagnosen.
 
 **Afklaret 6.11.2026:** EconAgents efterkontrol (2.6.8, [5] → [1]) for 2465930 gav KLADDEKONTROL-SUCCES: de 290 linjer i kladden 'EconAgent' svarer til importplanen (heraf 172 linjer fra tidligere verificerede importer). Kladden beholdes. For Nevola 2026 mangler kun bilagene.
 
@@ -175,6 +175,7 @@ Den eneste skrivning via REST-API er altså bilag. Finansimporten sker i brugerf
 | B21 | Adgang til `gfinans` | Kun Jesper har adgang (6.11.2026). Får andre adgang, skal `secrets` først flyttes til et sted, kun Jesper kan læse. |
 | B22 | Fejl i 2.6.8 | EconAgent rettes ikke, og der laves ingen 2.6.9. Fejlene kan ikke rettes enkelt: reskontrofejlen (HF2) kræver en afklaring af, om reglen eller testdataene er forkerte, og grenen `feature/full-reskontro-scope` indeholder allerede en anden, ikke-installeret "2.6.9". Convert overtager logikken med egne, opdaterede tests. HF2-reglen gennemgås, når reskontrodelen bygges. |
 | B23 | Kundenummer | Jesper skriver REVI-GRAY-kundenummeret første gang, en aftale åbnes. Convert gemmer det og viser straks den kundemappe i `O:\klientdata`, nummeret passer til. Ingen eller flere træf giver STOP. Senere forbedring: aflæs "Kundenr. hos REVI-GRAY" i Admin Central og advar ved uoverensstemmelse. |
+| B24 | Bilag i Convert | Bilagstilknytningen i Convert bruger finansposterne fra Totalbackup, ikke en separat posterings-CSV. Bilagsmotorens kobling (`buildAttachmentMap`) får en Windows-1252-kopi. Diagnosen har vist, at det virker (Nevola 2026: 38 af 38 referencer fundet). |
 
 ## 10. Åbne spørgsmål
 Ingen.
