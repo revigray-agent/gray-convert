@@ -18,3 +18,10 @@ Mappestrukturen er bevaret, så filernes egne imports virker uden ændringer. Re
 | `4d3a7ce8172958b795d64f852b55e77d1c76d3be04152ccd72baa07425541bbf` | `core/economic-readonly.mjs` |
 | `8ef246a614706ab89f4ae5e70b11fdb81446276d5e6fd7c4a84f50e773c7ef2b` | `core/bilag-v098/source-map.mjs` |
 | `78725659defa5f52aa84a0d0f8047770859237e2e23deeb3b154c8a2d23d223a` | `core/bilag-v098/source-csv.mjs` |
+| `7276ca8adafb99114fcbd8646de288d5b13190827b8c2ce93699b2d2811613c5` | `src/journal-verification.mjs` |
+| `cb2598a78838e135b7f7b4c6e66857377c846cb9af438bfa6e71d3753fdd18c7` | `src/import-history.mjs` |
+| `e75ab59b9569cdb52ab89426a834f76da2f5efbfecd86bd2b303a44f63f09e6e` | `src/agent-data.mjs` |
+| `ebc85f18b59c4925a3f537ebd56014446e334c7e3e80dab9133e186c3ad942f6` | `src/paths.mjs` |
+| `74384939f92bba02f17c0c3aca20f5df5dddc0da3691d7af8fd02e0d25f68e3d` | `src/durable-store.mjs` |
+| `2bbbb3031e7919387291099393240ec36e10481c8fd28bf2e10d7b2ee189da79` | `src/supplement-guard.mjs` |
+| `409d47d031387320a8d04e0ea9da6189fc642839f694229fba0385165212e83e` | `src/conversion-options.mjs` |

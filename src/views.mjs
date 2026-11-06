@@ -158,8 +158,10 @@ ${rodMangler ? '<div class="msg err">Klientdata-mappen er ikke angivet. Angiv de
 <div class="row" style="margin-top:8px"><button id="kontrolKnap" ${kunde.kundemappe ? '' : 'disabled'}>Kør kontrol</button>${kunde.kundemappe && !kunde.mappingKilde ? '<button class="sec" id="mkKnap">Kopiér MappingKilde fra EconAgent</button>' : ''}</div>
 <div id="kontrolMsg"></div></div>
 <div class="panel"><h2>Diagnose</h2>
-<p class="small"><b>Bilagsdiagnose</b> viser pr. år, hvor mange posteringer der har en fysisk reference, og om referencen findes som fil i bilags-ZIP'en (bilagsmotorens egen regel). <b>Sammenlign kladde</b> holder kassekladden '${esc(KLADDE)}' op mod Uniconta bilag for bilag. Begge læser kun.</p>
-<div class="row"><button id="bilagKnap" ${kunde.kundemappe ? '' : 'disabled'}>Bilagsdiagnose</button><button class="sec" id="kladdeKnap" ${kunde.kundemappe ? '' : 'disabled'}>Sammenlign kladde med Uniconta</button></div>
+<p class="small"><b>Efterkontrol</b> er EconAgents egen kontrol: kladden skal svare præcist til den seneste import i ImportHistorik (dato, bilag, type, konto, beløb og tekst). <b>Bilagsdiagnose</b> viser pr. år, hvor mange posteringer der har en fysisk reference, og om referencen findes som fil i bilags-ZIP'en (bilagsmotorens egen regel). <b>Grov sammenligning</b> holder kladden op mod Uniconta bilag for bilag på debetbeløb. Den passer ikke for bilag med debitorer/kreditorer. Alle tre læser kun.</p>
+<table style="margin-top:6px"><tr><td style="width:160px">ImportHistorik</td><td id="ihStatus">${kunde.kundemappe ? (kunde.historik ? '<span class="ok">Findes i aftalemappen</span>' : '<span class="warn">Ingen – efterkontrollen kræver den</span>') : '–'}</td></tr></table>
+<div class="row" style="margin-top:6px"><button id="efterKnap" ${kunde.kundemappe ? '' : 'disabled'}>Efterkontrol af kladde</button>${kunde.kundemappe && !kunde.historik ? '<button class="sec" id="ihKnap">Kopiér ImportHistorik fra EconAgent</button>' : ''}</div>
+<div class="row" style="margin-top:6px"><button class="sec" id="bilagKnap" ${kunde.kundemappe ? '' : 'disabled'}>Bilagsdiagnose</button><button class="sec" id="kladdeKnap" ${kunde.kundemappe ? '' : 'disabled'}>Grov sammenligning med Uniconta</button></div>
 <div id="diagMsg"></div></div>`;
 }
 
@@ -221,6 +223,26 @@ document.getElementById('kontrolKnap').onclick = async (e) => {
 };`;
 
 const DIAGNOSE_SCRIPT = `
+const ihKnap = document.getElementById('ihKnap');
+if (ihKnap) ihKnap.onclick = async (e) => {
+  const m = document.getElementById('diagMsg'); e.target.disabled = true;
+  try { const r = await api('/api/aftale/' + NR + '/importhistorik', {}); document.getElementById('ihStatus').innerHTML = '<span class="ok">Kopieret fra EconAgent</span>'; besked(m, 'Kopieret: ' + esc(r.kilde) + ' (' + r.importer + ' importer, ' + r.grupper + ' bilagsgrupper' + (r.uafklaret ? ', uafklaret forsøg' : '') + ')', 'ok'); e.target.remove(); }
+  catch (err) { besked(m, esc(err.message), 'err'); e.target.disabled = false; }
+};
+document.getElementById('efterKnap').onclick = async (e) => {
+  const m = document.getElementById('diagMsg'); e.target.disabled = true; besked(m, 'Efterkontrol mod e-conomic …');
+  try {
+    const r = await api('/api/aftale/' + NR + '/efterkontrol', {});
+    let h = '<div style="font-size:16px" class="' + (r.ok ? 'ok' : 'err') + '">' + (r.ok ? 'KLADDEKONTROL OK' : 'EFTERKONTROL STOP') + '</div><div>' + esc(r.konklusion) + '</div>' +
+      '<table style="margin-top:8px"><tr><td style="width:200px">Kladde</td><td>' + esc(r.kladde.navn) + ' (nr. ' + esc(r.kladde.nummer) + ')</td></tr><tr><td>Kontrolleret</td><td>' + esc(r.kontrolleret) + (r.withVat ? ' · med momskoder' : '') + '</td></tr>' +
+      '<tr><td>Forventet / fundet</td><td>' + r.expectedRows + ' / ' + r.actualRows + '</td></tr><tr><td>Tidligere importer</td><td>' + r.toleratedRows + '</td></tr><tr><td>Mangler / ekstra</td><td>' + r.missing + ' / ' + r.extra + '</td></tr><tr><td>Kladdens saldo</td><td>' + fmt(r.total) + '</td></tr></table>';
+    if (r.missingSamples && r.missingSamples.length) h += '<h2 style="margin-top:10px">Mangler i kladden (eksempler)</h2><table>' + r.missingSamples.map(x => '<tr><td>' + x.expected.map(esc).join(' · ') + '</td></tr>').join('') + '</table>';
+    if (r.extraSamples && r.extraSamples.length) h += '<h2 style="margin-top:10px">Ekstra i kladden (eksempler)</h2><table>' + r.extraSamples.map(x => '<tr><td>' + x.map(esc).join(' · ') + '</td></tr>').join('') + '</table>';
+    h += '<div class="small" style="margin-top:6px">Gemt: ' + esc(r.logFil) + '</div>';
+    besked(m, h, '');
+  } catch (err) { besked(m, esc(err.message), 'err'); }
+  e.target.disabled = false;
+};
 const fmt = n => Number(n).toLocaleString('da-DK', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const liste = (l, f) => l.length ? '<table>' + l.slice(0, 25).map(f).join('') + '</table>' + (l.length > 25 ? '<div class="small">… og ' + (l.length - 25) + ' flere (se logfilen)</div>' : '') : '';
 document.getElementById('bilagKnap').onclick = async (e) => {
