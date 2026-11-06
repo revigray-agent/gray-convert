@@ -57,6 +57,22 @@ function kildeKontoplan(backupZip, workDir) {
   return readUnicontaCsv(p, { allowEmpty: true }).rows;
 }
 
+// e-conomics momskoder til valg på siden (kode, navn og sats fra /vat-accounts)
+export function momskodeListe(vatAccounts = []) {
+  const m = new Map();
+  for (const v of vatAccounts) { const k = clean(v?.vatCode); if (k && !m.has(k)) m.set(k, { kode: k, navn: clean(v?.name), sats: v?.ratePercentage ?? null }); }
+  return [...m.values()].sort((a, b) => a.kode.localeCompare(b.kode, 'da'));
+}
+
+// Gyldige momskoder i e-conomic (samme regel som EconAgent: /vat-accounts og kontoernes momskoder)
+export async function hentGyldigeMomskoder(aftale, { api } = {}) {
+  const c = creds(aftale);
+  await kontrollerAftale(aftale, c);
+  const hent = api || (sti => getCollection({ baseUrl: BASE(), path: sti, appSecretToken: c.app, agreementGrantToken: c.grant }));
+  const [accounts, vatAccounts] = await Promise.all(['/accounts', '/vat-accounts'].map(hent));
+  return economicVatCodes(vatAccounts, accounts);
+}
+
 export async function kontrol(aftale, stier, { api } = {}) {
   const fund = [];  // { niveau: 'STOP'|'KONTROLLER', omraade, tekst }
   const c = creds(aftale);
@@ -129,6 +145,8 @@ export async function kontrol(aftale, stier, { api } = {}) {
     mappingKilde: mapping.fil ? { fil: path.basename(mapping.fil), konti: mapping.accounts.size, moms: mapping.vats.size } : null,
     konti: { economic: accounts.length, mangler: manglendeKonti },
     moms, kladde, regnskabsaar: aar, kontrolleret: new Date().toISOString(),
+    regnskabsaarMangler: udenfor.length ? { antal: udenfor.length, fra: udenfor[0], til: udenfor[udenfor.length - 1] } : null,
+    economicMomskoder: momskodeListe(vatAccounts),
   };
   // Log i work\kontrol (projektregel: hver kørsel logges)
   const logMappe = path.join(stier.work, 'kontrol');

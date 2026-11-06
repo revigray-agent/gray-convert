@@ -40,6 +40,17 @@ export function hentKundenr(aftale) {
   return laesData().aftaler[String(aftale)]?.kundenr || null;
 }
 
+// Seneste kendte status pr. aftale til forsiden (firmanavn og resultat af seneste kontrol). Kun visning.
+export function gemStatus(aftale, felter) {
+  aftaleNavn(aftale);
+  const d = laesData(), a = d.aftaler[String(aftale)] || {};
+  d.aftaler[String(aftale)] = { ...a, ...felter };
+  skrivData(d);
+}
+export function alleStatus() {
+  return laesData().aftaler;
+}
+
 export function alleKundenr() {
   const a = laesData().aftaler;
   return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v.kundenr]));
@@ -94,7 +105,7 @@ export function gemKundenr(aftale, kundenr, rod) {
   opretAftaleMapper(stier);
   const d = laesData();
   const foer = d.aftaler[String(aftale)];
-  d.aftaler[String(aftale)] = { kundenr: nr, gemt: new Date().toISOString(), ...(foer && foer.kundenr !== nr ? { tidligere: foer.kundenr } : {}) };
+  d.aftaler[String(aftale)] = { ...(foer || {}), kundenr: nr, gemt: new Date().toISOString(), ...(foer && foer.kundenr !== nr ? { tidligere: foer.kundenr } : {}) };
   skrivData(d);
   const kunde = { aftalenummer: String(aftale), kundenummer: nr, kundemappe: path.basename(stier.kundemappe), opdateret: new Date().toISOString(), program: 'GRAY Convert' };
   const tmp = stier.kundefil + '.tmp';

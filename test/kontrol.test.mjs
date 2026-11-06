@@ -64,6 +64,7 @@ test('STOP: manglende konto, kladde og regnskabsår; momskode på ny konto uden 
   const omr = r.fund.filter(f => f.niveau === 'STOP').map(f => f.omraade);
   assert.deepEqual(omr.sort(), ['Kladde', 'Konti', 'Moms', 'Regnskabsår']);
   assert.match(r.fund.find(f => f.omraade === 'Regnskabsår').tekst, /2026-02-03/);
+  assert.deepEqual(r.regnskabsaarMangler, { antal: 1, fra: '2026-02-03', til: '2026-02-03' });
 });
 
 test('ikke-tom kladde giver KONTROLLER, ikke STOP', async () => {

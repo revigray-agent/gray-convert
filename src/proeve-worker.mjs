@@ -25,6 +25,28 @@ const oere = n => Math.round(Number(n) * 100);
 const { aktiverVagt } = await import('./excel-vagt.mjs');
 aktiverVagt({ tidsgraense: job.excelMinutter ? job.excelMinutter * 60000 : undefined, log: t => console.log(t) });
 
+if (job.tilstand === 'moms') {
+  try {
+    const { agreementPaths } = await import('../econagent/Program/src/paths.mjs');
+    const { applyMappingOperations, loadAccountMappings } = await import('../econagent/Program/src/mapping-store.mjs');
+    const root = job.sandkasse, aftale = process.env.ECONAGENT_AGREEMENT;
+    const p = agreementPaths(root, aftale);
+    if (path.resolve(p.installRoot) !== path.resolve(root)) throw new Error('STOP: Sandkassen blev ikke brugt som installationsrod.');
+    const foer = digest(p.mappingFile);
+    const idag = new Date().toISOString().slice(0, 10);
+    const rows = Object.entries(job.valg).map(([k, v]) => ({ 'Kildeværdi': k, 'EconomicVærdi': v, MappingKilde: 'MANUEL VALG (GRAY Convert)', Status: 'OK', 'Sidst ændret': idag }));
+    applyMappingOperations(root, aftale, [{ sheet: 'Moms', keyColumn: 'Kildeværdi', rows, mode: 'manual' }]);
+    const m = loadAccountMappings(root, aftale);
+    for (const [k, v] of Object.entries(job.valg)) if (String(m.vats.get(k)?.['EconomicVærdi'] ?? '').trim() !== v) throw new Error(`Momskode ${k} blev ikke gemt som ${v}.`);
+    fs.writeFileSync(resultatFil, JSON.stringify({ ok: true, tilstand: 'moms', aftale, valg: job.valg, aendret: foer !== digest(p.mappingFile) }, null, 2), 'utf8');
+  } catch (e) {
+    const { samlFejl } = await import('./fejltekst.mjs');
+    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'moms', fejl: samlFejl(e.message), fejlFuld: e.message }, null, 2), 'utf8');
+    process.exitCode = 1;
+  }
+  process.exit();
+}
+
 if (job.tilstand === 'mapping') {
   try {
     const { agreementPaths } = await import('../econagent/Program/src/paths.mjs');

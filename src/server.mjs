@@ -9,10 +9,11 @@ import * as L from './laas.mjs';
 import { migrerFraEconAgent } from './migrer.mjs';
 import * as K from './kunde.mjs';
 import { laesInput } from './input.mjs';
-import { kontrol, kopierMappingFraEconAgent, mappingFil } from './kontrol.mjs';
+import { kontrol, kopierMappingFraEconAgent, mappingFil, hentGyldigeMomskoder } from './kontrol.mjs';
+import { aabn } from './aaben.mjs';
 import { bilagsdiagnose, sammenlignKladde } from './diagnose.mjs';
 import { efterkontrol, kopierHistorikFraEconAgent, historikFil } from './efterkontrol.mjs';
-import { proevekonvertering, opretMappingKilde } from './proeve.mjs';
+import { proevekonvertering, opretMappingKilde, gemMomsValg } from './proeve.mjs';
 import { NAVN, VERSION, laasFil } from './stier.mjs';
 import { forside, aftaleSide } from './views.mjs';
 
@@ -62,7 +63,7 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
     try {
       if (!lokal(req, port)) return svar(res, 403, 'text/plain; charset=utf-8', 'Kun adgang fra denne maskine.');
       if (req.method === 'GET' && p === '/') {
-        return html(res, forside({ aftaler: E.kendteAftaler(), kundenr: K.alleKundenr(), status: E.status(), indst: I.hent() }));
+        return html(res, forside({ aftaler: E.kendteAftaler(), kundenr: K.alleKundenr(), aftaleStatus: K.alleStatus(), status: E.status(), indst: I.hent() }));
       }
       let m;
       if (req.method === 'GET' && (m = /^\/aftale\/([1-9]\d{0,11})$/.exec(p))) {
@@ -78,7 +79,9 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
       if (req.method === 'GET' && p === '/api/hent-token/status') return json(res, 200, E.hentTokenStatus());
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/kontroller$/.exec(p))) {
         await laesJson(req);
-        return json(res, 200, await E.kontroller(m[1]));
+        const r = await E.kontroller(m[1]);
+        try { K.gemStatus(m[1], { firmanavn: r.firmanavn || null }); } catch {}
+        return json(res, 200, r);
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/hent-token$/.exec(p))) {
         await laesJson(req);
@@ -100,7 +103,9 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
         await laesJson(req);
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
-        return json(res, 200, await kontrol(m[1], st));
+        const r = await kontrol(m[1], st);
+        try { K.gemStatus(m[1], { firmanavn: r.firmanavn || null, kontrol: { status: r.status, fejl: r.fund.filter(f => f.niveau === 'STOP').length, bemaerkninger: r.fund.filter(f => f.niveau !== 'STOP').length, tid: r.kontrolleret } }); } catch {}
+        return json(res, 200, r);
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/mappingkilde$/.exec(p))) {
         await laesJson(req);
@@ -113,6 +118,18 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
         return json(res, 200, await proevekonvertering(m[1], st, b));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/aaben$/.exec(p))) {
+        const b = await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        return json(res, 200, aabn(st, m[1], b));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/moms-valg$/.exec(p))) {
+        const b = await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        return json(res, 200, await gemMomsValg(m[1], st, b.valg, await hentGyldigeMomskoder(m[1])));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/mappingkilde-opret$/.exec(p))) {
         await laesJson(req);

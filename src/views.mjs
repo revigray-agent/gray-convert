@@ -28,6 +28,19 @@ button.sec,.btn.sec{background:transparent;color:var(--accent);border:1px solid 
 .msg.ok{border-color:#b7dfb9;background:#e8f5e9;color:#1b5e20;font-weight:400}.msg.err{border-color:#f3b9b2;background:#fdecea;color:#8a1c12;font-weight:400}
 .log{font:12px/1.4 Consolas,monospace;white-space:pre-wrap;color:var(--quiet);margin-top:8px}
 .firma{font-size:18px;font-weight:600}
+.guide{display:flex;flex-direction:column;gap:12px}
+.trin{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:8px}
+.trin.s-ok{border-left-color:var(--ok)}.trin.s-warn{border-left-color:var(--warn)}.trin.s-err{border-left-color:var(--err)}.trin.s-vent,.trin.s-ny{border-left-color:var(--accent)}.trin.s-graa{opacity:.6}
+.trinHoved{display:flex;gap:12px;align-items:center;padding:12px 16px;cursor:pointer;flex-wrap:wrap}.trinHoved .st{margin-left:auto}
+.nr{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;align-items:center;justify-content:center;font-weight:600}
+.trinKrop{padding:0 16px 14px 54px}
+.pl{border:1px solid #f3b9b2;background:#fdecea;color:#5c1a12;border-radius:6px;padding:10px 12px;margin:8px 0}.pl .lbl{display:inline-block;min-width:150px;font-weight:600;color:#8a1c12}
+@media (prefers-color-scheme:dark){.pl{background:#3a1f1d;color:#ffd9d4;border-color:#6b3a35}.pl .lbl{color:#ff8a80}}
+.punkt{padding:8px 0;border-bottom:1px solid var(--line)}.punkt:last-of-type{border-bottom:0}.pTekst{margin:4px 0 0 26px}
+.punkt.s-graa{opacity:.7}
+.pl.gul{border-color:#f0d58a;background:#fff8e1;color:#5a4300}.pl.gul .lbl{color:#8a6100}
+@media (prefers-color-scheme:dark){.pl.gul{background:#3a3220;color:#ffe9b0;border-color:#6b5a30}.pl.gul .lbl{color:#ffcc80}}
+details summary{cursor:pointer}
 `;
 
 const KLIENT = `
@@ -48,9 +61,10 @@ export function layout(titel, indhold, script = '') {
 <main>${indhold}</main><script>${KLIENT}${script}</script></body></html>`;
 }
 
-export function forside({ aftaler, kundenr = {}, status, indst }) {
+export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, status, indst }) {
+  const stTekst = a => { const k = a?.kontrol; if (!k) return '<span class="small">ikke kontrolleret</span>'; const ikon = k.status === 'KLAR' ? '✅' : k.status === 'STOP' ? '❌' : '⚠️'; return ikon + ' ' + (k.status === 'KLAR' ? 'Klar' : k.status === 'STOP' ? `${k.fejl} skal rettes` : 'bør tjekkes') + ` <span class="small">(${esc(String(k.tid || '').slice(0, 10))})</span>`; };
   const liste = aftaler.length
-    ? `<table><thead><tr><th>Aftalenr.</th><th>Kundenr.</th><th></th></tr></thead><tbody>${aftaler.map(nr => `<tr><td>${esc(nr)}</td><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">ikke angivet</span>'}</td><td style="text-align:right"><a class="btn sec" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('')}</tbody></table>`
+    ? `<table><thead><tr><th>Aftalenr.</th><th>Firma</th><th>Kundenr.</th><th>Seneste kontrol</th><th></th></tr></thead><tbody>${aftaler.map(nr => `<tr><td>${esc(nr)}</td><td>${esc(aftaleStatus[nr]?.firmanavn || '')}</td><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">ikke angivet</span>'}</td><td>${stTekst(aftaleStatus[nr])}</td><td style="text-align:right"><a class="btn" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('')}</tbody></table>`
     : '<p class="small">Ingen aftaler med token endnu. Hent adgangen fra EconAgent, eller åbn en aftale og hent token med agentbrugeren.</p>';
   const s = (b, ja, nej) => b ? `<span class="ok">${ja}</span>` : `<span class="err">${nej}</span>`;
   return layout('Aftaler', `<h1>Aftaler</h1><p class="sub">Vælg en e-conomic-aftale. Convert kontrollerer aftalen og henter firmanavnet med agentens eksisterende adgang.</p>
@@ -97,154 +111,247 @@ document.getElementById('migrer').onclick = async (e) => {
 }
 
 export function aftaleSide({ nr, status, kunde = { kundenr: null }, indst = {} }) {
-  const kundePanel = kundeHtml(kunde, indst);
-  return layout(`Aftale ${nr}`, `<h1>Aftale ${esc(nr)}</h1><p class="sub"><a href="/">← Aftaler</a></p>
-<div class="grid"><div class="panel"><h2>Forbindelse</h2>
-<table><tr><td style="width:160px">Aftalenummer</td><td><b>${esc(nr)}</b></td></tr>
-<tr><td>Token</td><td id="tok">${status.token ? '<span class="ok">Gemt</span>' : '<span class="err">Mangler</span>'}</td></tr>
-<tr><td>Firmanavn</td><td id="firma" class="small">ikke kontrolleret</td></tr></table>
-<div class="row" style="margin-top:12px"><button id="kontrol" ${status.token ? '' : 'disabled'}>Kontrollér forbindelse og hent firmanavn</button>
-<button class="sec" id="hent" ${status.harApp && status.harAgent ? '' : 'disabled'}>${status.token ? 'Hent nyt token' : 'Hent token med agentbruger'}</button></div>
-${status.harApp && status.harAgent ? '' : '<p class="small">Agentens login eller AppSecretToken mangler. Hent adgangen fra EconAgent på forsiden.</p>'}
-<div id="msg"></div><div id="log" class="log"></div></div>
-${kundePanel}
-<div class="panel"><h2>Hvad sker der?</h2><p class="small"><b>Kontrollér</b> spørger e-conomic (GET /self), hvilken aftale tokenet hører til. Passer aftalenummeret ikke præcist, stopper Convert.</p>
-<p class="small"><b>Hent token</b> åbner Edge på denne pc og logger ind som agentbrugeren, præcis som EconAgent gør. Giver appen EconAgent adgang til aftalen, hvis den ikke har det. Beder e-conomic om en bekræftelse, skal du gøre det i Edge-vinduet.</p></div></div>`, `
+  const rodMangler = !String(indst.klientdataRod || '').trim();
+  const trin = (n, titel, krop = '') => `<div class="trin" id="t${n}"><div class="trinHoved" data-trin="${n}"><span class="nr">${n}</span><b>${titel}</b><span class="st" id="t${n}s"><span class="small">venter …</span></span></div><div class="trinKrop" id="t${n}k">${krop}</div></div>`;
+  const proeve = `<p class="small">Konverterer Uniconta-input med EconAgents motor – <b>uden at skrive noget</b>. Intet sendes til e-conomic; kundens MappingKilde og ImportHistorik bliver kun læst. Resultatet afstemmes mod kilden pr. e-conomic-konto og sammenlignes med ImportHistorik.</p>
+<table><tr><td style="width:160px">Periode</td><td><div class="row"><input type="text" id="pkFra" placeholder="fra, fx 010125" style="max-width:150px"><span class="small" id="pkFraTekst"></span></div><div class="row" style="margin-top:4px"><input type="text" id="pkTil" placeholder="til, fx 311225" style="max-width:150px"><span class="small" id="pkTilTekst"></span></div><div class="small">Fx 010125, 1/1-25 eller 01-01-2025. Tom = første/sidste dato.</div></td></tr>
+<tr><td>Omfang</td><td><select id="pkOmfang" style="max-width:320px">${Object.entries(OMFANG).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></td></tr>
+<tr><td>Moms</td><td><select id="pkMoms" style="max-width:320px"><option value="net">Netto (som EconAgents standard)</option><option value="gross">Brutto (momskoder i kladden)</option></select></td></tr></table>
+<div class="row" style="margin-top:8px"><button id="pkKnap" disabled>Kør prøvekonvertering</button></div>
+<div id="pkMsg"></div>`;
+  const vaerktoejer = `<details class="panel" style="margin-top:16px"><summary><b>Værktøjer</b> <span class="small">– efterkontrol, bilagsdiagnose, sammenligning og kopi fra EconAgent</span></summary>
+<p class="small" style="margin-top:10px"><b>Efterkontrol</b> er EconAgents egen kontrol: kladden skal svare præcist til den seneste import i ImportHistorik. <b>Bilagsdiagnose</b> viser pr. år, om de fysiske referencer findes som filer i bilags-ZIP'en. <b>Grov sammenligning</b> holder kladden op mod Uniconta bilag for bilag (passer ikke for bilag med debitorer/kreditorer). Alle læser kun.</p>
+<table><tr><td style="width:160px">ImportHistorik</td><td id="ihStatus">${kunde.kundemappe ? (kunde.historik ? '<span class="ok">Findes i aftalemappen</span>' : '<span class="warn">Ingen endnu</span>') : '–'}</td></tr></table>
+<div class="row" style="margin-top:6px"><button class="sec" id="efterKnap" ${kunde.kundemappe ? '' : 'disabled'}>Efterkontrol af kladde</button><button class="sec" id="bilagKnap" ${kunde.kundemappe ? '' : 'disabled'}>Bilagsdiagnose</button><button class="sec" id="kladdeKnap" ${kunde.kundemappe ? '' : 'disabled'}>Grov sammenligning med Uniconta</button></div>
+<div class="row" style="margin-top:6px">${kunde.kundemappe && !kunde.historik ? '<button class="sec" id="ihKnap">Kopiér ImportHistorik fra EconAgent</button>' : ''}${kunde.kundemappe && !kunde.mappingKilde ? '<button class="sec" id="mkKnap">Kopiér MappingKilde fra EconAgent</button>' : ''}</div>
+<div id="diagMsg"></div></details>`;
+  return layout(`Aftale ${nr}`, `<h1>Aftale ${esc(nr)} <span id="firmaTop" class="firma"></span></h1><p class="sub"><a href="/">← Vælg en anden aftale</a> · Trinene kontrolleres automatisk ovenfra. Det, du skal gøre, står med fed under hvert trin.</p>
+<div class="guide">
+${trin(1, 'Forbindelse til e-conomic')}
+${trin(2, 'Kunde og Uniconta-input')}
+${trin(3, 'MappingKilde og momskoder')}
+${trin(4, 'Klar i e-conomic?')}
+${trin(5, 'Prøvekonvertering (skriver intet)', proeve)}
+${trin(6, 'Import til kassekladde', '<p class="small">Kommer i v0.4c: import via e-conomic med profilen Agent, efterkontrol og ImportHistorik. Der bogføres aldrig.</p>')}
+</div>${vaerktoejer}`, `
 const NR = ${JSON.stringify(String(nr))};
-const msg = document.getElementById('msg'), logEl = document.getElementById('log');
-document.getElementById('kontrol').onclick = async (e) => {
-  e.target.disabled = true; besked(msg, 'Kontrollerer …');
-  try {
-    const r = await api('/api/aftale/' + NR + '/kontroller', {});
-    document.getElementById('firma').innerHTML = '<span class="firma">' + esc(r.firmanavn || '(uden navn)') + '</span>';
-    besked(msg, 'OK: e-conomic bekræfter aftale ' + esc(r.aftalenummer) + '.', 'ok');
-  } catch (err) { besked(msg, esc(err.message), 'err'); }
-  e.target.disabled = false;
-};
-document.getElementById('hent').onclick = async (e) => {
-  e.target.disabled = true; besked(msg, 'Edge åbnes på denne pc …'); logEl.textContent = '';
-  try { await api('/api/aftale/' + NR + '/hent-token', {}); } catch (err) { besked(msg, esc(err.message), 'err'); e.target.disabled = false; return; }
-  const t = setInterval(async () => {
-    let s; try { s = await api('/api/hent-token/status'); } catch { return; }
-    logEl.textContent = s.log.join('\\n');
-    if (s.koerer) return;
-    clearInterval(t); e.target.disabled = false;
-    if (s.ok) {
-      document.getElementById('tok').innerHTML = '<span class="ok">Gemt</span>';
-      document.getElementById('kontrol').disabled = false;
-      document.getElementById('firma').innerHTML = '<span class="firma">' + esc(s.firmanavn || '(uden navn)') + '</span>';
-      besked(msg, 'Tokenet er kontrolleret mod e-conomic og gemt.', 'ok');
-    } else besked(msg, esc(s.fejl || 'Ukendt fejl'), 'err');
-  }, 1500);
-};
-${KUNDE_SCRIPT}
-${KONTROL_SCRIPT}
+const START = ${JSON.stringify({ token: !!status.token, harApp: !!status.harApp, harAgent: !!status.harAgent, kundenr: kunde.kundenr || '', kundemappe: kunde.kundemappe || '', aftaleMappe: kunde.aftaleMappe || '', input: kunde.input || '', kundeFejl: kunde.fejl || '', mappingKilde: !!kunde.mappingKilde, rodMangler })};
+${GUIDE_SCRIPT}
 ${PROEVE_SCRIPT}
 ${DIAGNOSE_SCRIPT}`);
 }
 
-// Kunde og input (v0.2): kundenummer indtastes første gang (B23), kundemappen findes i klientdata-mappen (B11)
-function kundeHtml(kunde, indst) {
-  const rodMangler = !String(indst.klientdataRod || '').trim();
-  const status = kunde.fejl ? `<div class="msg err">${esc(kunde.fejl)}</div>`
-    : kunde.kundemappe ? `<table><tr><td style="width:160px">Kundemappe</td><td>${esc(kunde.kundemappe)}</td></tr><tr><td>Aftalemappe</td><td>${esc(kunde.aftaleMappe)}</td></tr><tr><td>Input</td><td>${esc(kunde.input)}</td></tr></table>`
-    : '';
-  return `<div class="panel"><h2>Kunde og input</h2>
-${rodMangler ? '<div class="msg err">Klientdata-mappen er ikke angivet. Angiv den under Indstillinger på <a href="/">forsiden</a>.</div>' : ''}
-<div class="row"><label for="kundenr" style="width:160px">Kundenr. hos REVI-GRAY</label><input type="text" id="kundenr" value="${esc(kunde.kundenr || '')}" placeholder="fx 002" inputmode="numeric" style="max-width:120px"><button id="gemKunde" ${rodMangler ? 'disabled' : ''}>Gem kundenummer</button></div>
-<div id="kundeMsg">${status}</div>
-<div class="row" style="margin-top:12px"><button id="laesInput" ${kunde.kundemappe ? '' : 'disabled'}>Læs Uniconta-input</button><span class="small">Læser kun filerne i input-mappen. Intet sendes til e-conomic.</span></div>
-<div id="inputMsg"></div></div>
-<div class="panel"><h2>Kontrol før import</h2>
-<p class="small">Sammenligner Uniconta-input med e-conomic: konti, momskoder, kassekladden '${esc(KLADDE)}' og regnskabsår. Læser kun – der skrives intet til e-conomic. Resultatet gemmes i work\\kontrol.</p>
-<table><tr><td style="width:160px">MappingKilde</td><td id="mkStatus">${kunde.kundemappe ? (kunde.mappingKilde ? '<span class="ok">Findes i aftalemappen</span>' : '<span class="warn">Ingen – kontrollen kører uden gemte mappings</span>') : '–'}</td></tr></table>
-<div class="row" style="margin-top:8px"><button id="kontrolKnap" ${kunde.kundemappe ? '' : 'disabled'}>Kør kontrol</button><button class="sec" id="mkOpret" ${kunde.kundemappe ? '' : 'disabled'}>${kunde.mappingKilde ? 'Udfyld manglende i MappingKilde' : 'Opret MappingKilde fra Uniconta'}</button>${kunde.kundemappe && !kunde.mappingKilde ? '<button class="sec" id="mkKnap">Kopiér MappingKilde fra EconAgent</button>' : ''}</div>
-<p class="small"><b>Opret MappingKilde</b> udfylder arket med konti, momskoder, debitorer, kreditorer og betalingsbetingelser fra Uniconta-backuppen (EconAgents eget trin, via Excel – kan tage nogle minutter). Findes arket, udfyldes kun tomme felter; dine valg overskrives aldrig, og den tidligere fil gemmes som .previous. Intet sendes til e-conomic.</p>
-<div id="kontrolMsg"></div></div>
-<div class="panel"><h2>Prøvekonvertering</h2>
-<p class="small">Konverterer Uniconta-input med EconAgents motor – <b>uden at skrive noget</b>. Der sendes intet til e-conomic, og kundens MappingKilde og ImportHistorik bliver kun læst (motoren arbejder på kopier). Resultatet afstemmes mod kilden pr. e-conomic-konto og sammenlignes med ImportHistorik. Alt gemmes i work\\proevekonvertering.</p>
-<table><tr><td style="width:160px">Periode</td><td><div class="row"><input type="text" id="pkFra" placeholder="fra, fx 010125" style="max-width:150px"><span class="small" id="pkFraTekst"></span></div><div class="row" style="margin-top:4px"><input type="text" id="pkTil" placeholder="til, fx 311225" style="max-width:150px"><span class="small" id="pkTilTekst"></span></div><div class="small">Fx 010125, 1/1-25 eller 01-01-2025. Tom = første/sidste dato.</div></td></tr>
-<tr><td>Omfang</td><td><select id="pkOmfang" style="max-width:320px">${Object.entries(OMFANG).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></td></tr>
-<tr><td>Moms</td><td><select id="pkMoms" style="max-width:320px"><option value="net">Netto (som EconAgents standard)</option><option value="gross">Brutto (momskoder i kladden)</option></select></td></tr></table>
-<div class="row" style="margin-top:8px"><button id="pkKnap" ${kunde.kundemappe ? '' : 'disabled'}>Kør prøvekonvertering</button></div>
-<div id="pkMsg"></div></div>
-<div class="panel"><h2>Diagnose</h2>
-<p class="small"><b>Efterkontrol</b> er EconAgents egen kontrol: kladden skal svare præcist til den seneste import i ImportHistorik (dato, bilag, type, konto, beløb og tekst). <b>Bilagsdiagnose</b> viser pr. år, hvor mange posteringer der har en fysisk reference, og om referencen findes som fil i bilags-ZIP'en (bilagsmotorens egen regel). <b>Grov sammenligning</b> holder kladden op mod Uniconta bilag for bilag på debetbeløb. Den passer ikke for bilag med debitorer/kreditorer. Alle tre læser kun.</p>
-<table style="margin-top:6px"><tr><td style="width:160px">ImportHistorik</td><td id="ihStatus">${kunde.kundemappe ? (kunde.historik ? '<span class="ok">Findes i aftalemappen</span>' : '<span class="warn">Ingen – efterkontrollen kræver den</span>') : '–'}</td></tr></table>
-<div class="row" style="margin-top:6px"><button id="efterKnap" ${kunde.kundemappe ? '' : 'disabled'}>Efterkontrol af kladde</button>${kunde.kundemappe && !kunde.historik ? '<button class="sec" id="ihKnap">Kopiér ImportHistorik fra EconAgent</button>' : ''}</div>
-<div class="row" style="margin-top:6px"><button class="sec" id="bilagKnap" ${kunde.kundemappe ? '' : 'disabled'}>Bilagsdiagnose</button><button class="sec" id="kladdeKnap" ${kunde.kundemappe ? '' : 'disabled'}>Grov sammenligning med Uniconta</button></div>
-<div id="diagMsg"></div></div>`;
+// Guiden (v0.5.0): trin 1–4 kontrolleres automatisk i rækkefølge. Alle kald læser kun, undtagen de knapper, der skriver i
+// kundens MappingKilde (Opret/Gem momskoder). Fejl vises som Problem + Hvad du skal gøre + knap til løsningen.
+const GUIDE_SCRIPT = `
+const kr = n => Number(n).toLocaleString('da-DK', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const IKON = {ok: '✅', warn: '⚠️', err: '❌', vent: '⏳', graa: '⚪', ny: '▶️'};
+const TEKST = {ok: 'OK', warn: 'Bør tjekkes', err: 'Skal rettes', vent: 'Kontrollerer …', graa: 'Venter på forrige trin', ny: 'Klar til brug'};
+const krop = n => document.getElementById('t' + n + 'k');
+function saet(n, st, kort) {
+  const t = document.getElementById('t' + n);
+  t.className = 'trin s-' + st;
+  document.getElementById('t' + n + 's').innerHTML = IKON[st] + ' <b>' + TEKST[st] + '</b>' + (kort ? ' <span class="small">· ' + kort + '</span>' : '');
+  krop(n).style.display = (st === 'ok' || st === 'graa') && n !== 5 ? 'none' : '';
+}
+document.querySelectorAll('.trinHoved').forEach(h => h.onclick = () => { const k = krop(h.dataset.trin); k.style.display = k.style.display === 'none' ? '' : 'none'; });
+// Problem / Hvad du skal gøre / knapper
+function pl(problem, hvad, knapper, gul) {
+  return '<div class="pl' + (gul ? ' gul' : '') + '"><div><span class="lbl">' + (gul ? 'Bemærk' : 'Problem') + '</span>' + problem + '</div>' + (hvad ? '<div><span class="lbl">Det skal du gøre</span><b>' + hvad + '</b></div>' : '') + (knapper ? '<div class="row" style="margin-top:8px">' + knapper + '</div>' : '') + '</div>';
+}
+const aabnKnap = (hvad, tekst, sti) => '<button class="sec" data-aaben="' + hvad + '"' + (sti ? ' data-sti="' + esc(sti) + '"' : '') + '>' + tekst + '</button>';
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-aaben]'); if (!b) return;
+  ev.stopPropagation();
+  try { const r = await api('/api/aftale/' + NR + '/aaben', {hvad: b.dataset.aaben, sti: b.dataset.sti}); if (!r.aabnet) alertSti(b, r.sti); }
+  catch (err) { alertSti(b, err.message); }
+});
+function alertSti(b, t) { const s = document.createElement('div'); s.className = 'small'; s.textContent = t; b.parentNode.appendChild(s); }
+
+// 1. Forbindelse
+async function trin1() {
+  saet(1, 'vent');
+  const hentKnap = START.harApp && START.harAgent ? '<button id="hentTok">Hent token med agentbruger</button>' : '';
+  const ingenAgent = 'Agentens login eller AppSecretToken mangler i Convert. Hent adgangen fra EconAgent på <a href="/">forsiden</a>.';
+  if (!START.token) { krop(1).innerHTML = pl('Der er ikke gemt et token for aftale ' + NR + '.', hentKnap ? 'Tryk "Hent token med agentbruger". Edge åbner og logger ind som agentbrugeren.' : ingenAgent, hentKnap) + '<div id="tokLog" class="log"></div>'; bindHent(); saet(1, 'err', 'token mangler'); return false; }
+  try {
+    const r = await api('/api/aftale/' + NR + '/kontroller', {});
+    document.getElementById('firmaTop').textContent = '– ' + (r.firmanavn || '');
+    krop(1).innerHTML = '<table><tr><td style="width:160px">Firma i e-conomic</td><td><b>' + esc(r.firmanavn || '(uden navn)') + '</b></td></tr><tr><td>Aftale</td><td>' + esc(r.aftalenummer) + ' (bekræftet af e-conomic)</td></tr></table><div class="row" style="margin-top:8px">' + (hentKnap ? hentKnap.replace('Hent token med agentbruger', 'Hent nyt token') : '') + '</div><div id="tokLog" class="log"></div>';
+    bindHent(); saet(1, 'ok', esc(r.firmanavn || ''));
+    return true;
+  } catch (err) {
+    krop(1).innerHTML = pl(esc(err.message), hentKnap ? 'Tokenet virker ikke. Tryk "Hent nyt token".' : ingenAgent, hentKnap.replace('Hent token med agentbruger', 'Hent nyt token')) + '<div id="tokLog" class="log"></div>';
+    bindHent(); saet(1, 'err', 'ingen forbindelse'); return false;
+  }
+}
+function bindHent() {
+  const k = document.getElementById('hentTok'); if (!k) return;
+  k.onclick = async (e) => {
+    e.stopPropagation(); k.disabled = true; const log = document.getElementById('tokLog'); log.textContent = 'Edge åbnes på denne pc …';
+    try { await api('/api/aftale/' + NR + '/hent-token', {}); } catch (err) { log.textContent = err.message; k.disabled = false; return; }
+    const t = setInterval(async () => {
+      let s; try { s = await api('/api/hent-token/status'); } catch { return; }
+      log.textContent = s.log.join('\\n');
+      if (s.koerer) return;
+      clearInterval(t); k.disabled = false;
+      if (s.ok) { START.token = true; koerAlt(); } else log.textContent += '\\n' + (s.fejl || 'Ukendt fejl');
+    }, 1500);
+  };
 }
 
-const KUNDE_SCRIPT = `
-const kr = n => Number(n).toLocaleString('da-DK', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-document.getElementById('gemKunde').onclick = async (e) => {
-  const m = document.getElementById('kundeMsg'); e.target.disabled = true;
+// 2. Kunde og input
+let INPUT = null;
+async function trin2() {
+  saet(2, 'vent');
+  const kundeForm = '<div class="row"><label for="kundenr" style="width:180px">Kundenr. hos REVI-GRAY</label><input type="text" id="kundenr" value="' + esc(START.kundenr) + '" placeholder="fx 002" inputmode="numeric" style="max-width:120px"><button id="gemKunde">Gem kundenummer</button></div><div id="kundeMsg"></div>';
+  if (START.rodMangler) { krop(2).innerHTML = pl('Klientdata-mappen er ikke angivet.', 'Angiv klientdata-mappen (fx O:\\\\klientdata) under Indstillinger på forsiden.', '<a class="btn" href="/">Til forsiden</a>'); saet(2, 'err', 'klientdata-mappe mangler'); return false; }
+  if (!START.kundemappe) {
+    krop(2).innerHTML = (START.kundeFejl ? pl(esc(START.kundeFejl), 'Ret kundenummeret eller mappenavnet i klientdata, og gem igen.') : pl('Kundenummeret er ikke angivet for aftalen.', 'Skriv REVI-GRAY-kundenummeret og tryk "Gem kundenummer". Convert finder kundemappen "&lt;nr&gt; &lt;navn&gt;".')) + kundeForm;
+    bindKunde(); saet(2, 'err', 'kundenummer mangler'); return false;
+  }
+  const mapper = '<table><tr><td style="width:180px">Kundemappe</td><td>' + esc(START.kundemappe) + '</td></tr><tr><td>Aftalemappe</td><td>' + esc(START.aftaleMappe) + '</td></tr></table>';
   try {
-    const r = await api('/api/aftale/' + NR + '/kunde', {kundenr: document.getElementById('kundenr').value});
-    besked(m, 'Gemt. Kundemappe: <b>' + esc(r.kundemappe) + '</b><br>Aftalemappe: ' + esc(r.aftaleMappe) + ' (input, output og work er klar).', 'ok');
-    document.getElementById('laesInput').disabled = false;
-  } catch (err) { besked(m, esc(err.message), 'err'); }
-  e.target.disabled = false;
-};
-document.getElementById('laesInput').onclick = async (e) => {
-  const m = document.getElementById('inputMsg'); e.target.disabled = true; besked(m, 'Læser input …');
-  try {
-    const r = await api('/api/aftale/' + NR + '/input', {});
+    const r = await api('/api/aftale/' + NR + '/input', {}); INPUT = r;
     const f = r.finans, aar = Object.entries(f.pr_aar).map(([y, n]) => esc(y) + ': ' + n).join(', ');
-    const diff = Math.abs(f.difference) < 0.005 ? '<span class="ok">0,00</span>' : '<span class="err">' + kr(f.difference) + '</span>';
-    let h = '<table>' +
-      '<tr><td style="width:160px">Totalbackup</td><td>' + esc(r.totalbackup) + '</td></tr>' +
-      '<tr><td>Firma i Uniconta</td><td>' + esc(r.firmaUniconta || '(ikke angivet)') + '</td></tr>' +
-      '<tr><td>Finansposter</td><td>' + f.poster + ' poster, ' + f.bilag + ' bilag, ' + f.konti + ' konti</td></tr>' +
-      '<tr><td>Periode</td><td>' + esc(f.fra || '?') + ' til ' + esc(f.til || '?') + (aar ? ' <span class="small">(' + aar + ')</span>' : '') + '</td></tr>' +
-      '<tr><td>Debet / kredit</td><td>' + kr(f.debet) + ' / ' + kr(f.kredit) + '</td></tr>' +
-      '<tr><td>Difference</td><td>' + diff + '</td></tr>' +
-      (f.ugyldigeDatoer ? '<tr><td>Ugyldige datoer</td><td class="err">' + f.ugyldigeDatoer + '</td></tr>' : '') +
-      '<tr><td>Fysiske bilag</td><td>' + (r.bilag ? esc(r.bilag.fil) + ': ' + (r.bilag.antal === null ? esc(r.bilag.bemaerkning) : r.bilag.antal + ' filer (' + Object.entries(r.bilag.typer).map(([t, n]) => esc(t) + ': ' + n).join(', ') + ')') : '<span class="warn">Ingen bilags-ZIP i input</span>') + '</td></tr>' +
-      '</table><div class="small" style="margin-top:6px">Filer i input: ' + r.filer.map(x => esc(x.navn)).join(', ') + '. Arbejdsfil: ' + esc(f.arbejdsfil) + '.</div>';
-    besked(m, h, 'ok');
-  } catch (err) { besked(m, esc(err.message), 'err'); }
-  e.target.disabled = false;
-};`;
+    const fejl = Math.abs(f.difference) >= 0.005 || f.ugyldigeDatoer;
+    let h = mapper + '<table style="margin-top:6px"><tr><td style="width:180px">Firma i Uniconta</td><td><b>' + esc(r.firmaUniconta || '(ikke angivet)') + '</b></td></tr>' +
+      '<tr><td>Totalbackup</td><td>' + esc(r.totalbackup) + '</td></tr>' +
+      '<tr><td>Finansposter</td><td>' + f.poster + ' poster · ' + esc(f.fra || '?') + ' til ' + esc(f.til || '?') + (aar ? ' <span class="small">(' + aar + ')</span>' : '') + '</td></tr>' +
+      '<tr><td>Debet / kredit</td><td>' + kr(f.debet) + ' / ' + kr(f.kredit) + (Math.abs(f.difference) < 0.005 ? ' <span class="ok">balancerer</span>' : ' <span class="err">difference ' + kr(f.difference) + '</span>') + '</td></tr>' +
+      '<tr><td>Fysiske bilag</td><td>' + (r.bilag ? esc(r.bilag.fil) + (r.bilag.antal !== null ? ': ' + r.bilag.antal + ' filer' : '') : '<span class="warn">Ingen bilags-ZIP i input</span>') + '</td></tr></table>';
+    if (!r.bilag) h += pl('Der er ingen ZIP med fysiske bilag i input-mappen.', 'Læg bilags-ZIP fra Uniconta i input-mappen, hvis bilagene skal med (bruges først ved bilag i v0.5). Konvertering kan køre uden.', '', true);
+    if (fejl) h += pl('Uniconta-posterne balancerer ikke' + (f.ugyldigeDatoer ? ' eller har ' + f.ugyldigeDatoer + ' ugyldige datoer' : '') + '.', 'Tag en ny Totalbackup fra Uniconta og læg den i input-mappen.', aabnKnap('input', 'Åbn input-mappen'));
+    h += '<div class="row" style="margin-top:8px">' + aabnKnap('input', 'Åbn input-mappen') + aabnKnap('aftale', 'Åbn aftalemappen') + '<button class="sec" id="skiftKunde">Skift kundenummer</button></div><div id="kundeSkift" style="display:none;margin-top:8px">' + kundeForm + '</div>';
+    krop(2).innerHTML = h;
+    document.getElementById('skiftKunde').onclick = e => { e.stopPropagation(); document.getElementById('kundeSkift').style.display = ''; };
+    bindKunde();
+    saet(2, fejl ? 'err' : r.bilag ? 'ok' : 'warn', esc(r.firmaUniconta || '') + ' · ' + f.poster + ' poster');
+    return !fejl;
+  } catch (err) {
+    krop(2).innerHTML = mapper + pl(esc(err.message), 'Læg Uniconta Totalbackup-ZIP (og evt. ZIP med fysiske bilag) i input-mappen. Tryk derefter "Kontrollér igen".', aabnKnap('input', 'Åbn input-mappen') + '<button id="igen2">Kontrollér igen</button>');
+    document.getElementById('igen2').onclick = e => { e.stopPropagation(); koerAlt(); };
+    saet(2, 'err', 'input mangler'); return false;
+  }
+}
+function bindKunde() {
+  const k = document.getElementById('gemKunde'); if (!k) return;
+  k.onclick = async (e) => {
+    e.stopPropagation(); k.disabled = true;
+    try { await api('/api/aftale/' + NR + '/kunde', {kundenr: document.getElementById('kundenr').value}); location.reload(); }
+    catch (err) { besked(document.getElementById('kundeMsg'), esc(err.message), 'err'); k.disabled = false; }
+  };
+}
 
-const KONTROL_SCRIPT = `
-const mkKnap = document.getElementById('mkKnap');
-if (mkKnap) mkKnap.onclick = async (e) => {
-  const m = document.getElementById('kontrolMsg'); e.target.disabled = true;
-  try { const r = await api('/api/aftale/' + NR + '/mappingkilde', {}); document.getElementById('mkStatus').innerHTML = '<span class="ok">Kopieret fra EconAgent</span>'; besked(m, 'Kopieret: ' + esc(r.kilde) + ' → ' + esc(r.maal), 'ok'); e.target.remove(); }
-  catch (err) { besked(m, esc(err.message), 'err'); e.target.disabled = false; }
-};
-document.getElementById('mkOpret').onclick = async (e) => {
-  const m = document.getElementById('kontrolMsg'); e.target.disabled = true; besked(m, 'Udfylder MappingKilde via Excel … (kan tage nogle minutter)');
-  try {
-    const r = await api('/api/aftale/' + NR + '/mappingkilde-opret', {});
-    if (!r.ok) besked(m, '<b>STOP:</b> ' + esc(r.fejl).replace(/\\n/g, '<br>') + '<div class="small" style="margin-top:6px">Log: ' + esc(r.log) + '</div>', 'err');
-    else {
-      if (r.gemt) document.getElementById('mkStatus').innerHTML = '<span class="ok">Findes i aftalemappen</span>';
-      const antal = Object.entries(r.antal || {}).map(([k, n]) => esc(k) + ' ' + n).join(', ');
-      besked(m, (r.gemt ? (r.fandtesFoer ? 'MappingKilde er udfyldt og gemt' : 'MappingKilde er oprettet og gemt') + ': ' + esc(r.fil) : 'MappingKilde var allerede fuldt udfyldt – intet ændret.') + '<div class="small" style="margin-top:6px">Linjer fra Uniconta: ' + antal + (r.aendredeFaner && r.aendredeFaner.length ? ' · Udfyldte faner: ' + r.aendredeFaner.map(esc).join(', ') : '') + ' · ' + r.varighedSek + ' sek. · log: ' + esc(r.log) + '</div><div class="small">Momskoder og betalingsbetingelser skal stadig vælges i arket (EconAgents regel: aldrig gættet).</div>', 'ok');
-    }
-  } catch (err) { besked(m, esc(err.message), 'err'); }
-  e.target.disabled = false;
-};
-document.getElementById('kontrolKnap').onclick = async (e) => {
-  const m = document.getElementById('kontrolMsg'); e.target.disabled = true; besked(m, 'Kontrollerer mod e-conomic …');
+// 3. MappingKilde (filen) – momskoderne udfyldes, når kontrollen (trin 4) har hentet e-conomics koder
+function trin3fil() {
+  if (!START.mappingKilde) {
+    krop(3).innerHTML = pl('Aftalen har ingen MappingKilde endnu. Den bruges til at oversætte Uniconta-konti, momskoder, kunder og leverandører til e-conomic.', 'Tryk "Opret MappingKilde". Convert udfylder den fra Uniconta-backuppen via Excel (kan tage nogle minutter).', '<button id="mkOpret">Opret MappingKilde</button>') + '<div id="mkMsg"></div>';
+    bindOpret(); saet(3, 'err', 'MappingKilde mangler'); return false;
+  }
+  krop(3).innerHTML = '<div class="row">' + aabnKnap('mappingkilde', 'Åbn MappingKilde i Excel') + '<button class="sec" id="mkOpret">Udfyld manglende fra Uniconta</button></div><div id="mkMsg"></div><div id="momsValg" style="margin-top:10px"><span class="small">Momskoder vises, når trin 4 har hentet e-conomics momskoder …</span></div>';
+  bindOpret(); return true;
+}
+function bindOpret() {
+  const k = document.getElementById('mkOpret'); if (!k) return;
+  k.onclick = async (e) => {
+    e.stopPropagation(); k.disabled = true; const m = document.getElementById('mkMsg'); besked(m, '⏳ Udfylder MappingKilde via Excel … (kan tage nogle minutter). Luk MappingKilde i Excel, hvis den er åben.');
+    try {
+      const r = await api('/api/aftale/' + NR + '/mappingkilde-opret', {});
+      if (!r.ok) { besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), 'Luk MappingKilde i Excel, hvis den er åben, og prøv igen. Fortsætter fejlen, så send loggen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); k.disabled = false; return; }
+      START.mappingKilde = true; koerAlt();
+    } catch (err) { besked(m, esc(err.message), 'err'); k.disabled = false; }
+  };
+}
+function trin3moms(r) {
+  const el = document.getElementById('momsValg'); if (!el) return;
+  const brugt = r.moms.filter(v => v.linjer > 0 || v.nyeKonti > 0);
+  if (!brugt.length) { el.innerHTML = '<span class="small">Ingen momskoder på posterne.</span>'; saet(3, 'ok', 'ingen momskoder'); return; }
+  const koder = r.economicMomskoder || [];
+  const mangler = brugt.filter(v => v.linjer > 0 ? v.brutto !== 'ok' : !v.ok);
+  const valgListe = v => { const forslag = v.bruttoMapping || (koder.some(k => k.kode === v.uniconta) ? v.uniconta : ''); return '<select data-moms="' + esc(v.uniconta) + '"><option value="">– vælg –</option>' + koder.map(k => '<option value="' + esc(k.kode) + '"' + (k.kode === forslag ? ' selected' : '') + '>' + esc(k.kode) + (k.navn ? ' – ' + esc(k.navn) : '') + '</option>').join('') + '</select>'; };
+  let h = '<b>Momskoder</b> <span class="small">– bruges ved <b>brutto</b> (import med momskoder) og til konti, der skal oprettes. Ren netto-import kan køre uden.</span>';
+  h += '<table style="margin-top:6px"><tr><th>Uniconta</th><th>Poster</th><th>Gemt i MappingKilde</th><th>e-conomic-momskode</th></tr>' + brugt.map(v => '<tr><td><b>' + esc(v.uniconta) + '</b></td><td>' + v.linjer + (v.nyeKonti ? ' <span class="small">+ ' + v.nyeKonti + ' konto(er), der skal oprettes</span>' : '') + '</td><td>' + (v.brutto === 'ok' || (!v.linjer && v.ok) ? '<span class="ok">' + esc(v.bruttoMapping) + '</span>' : v.brutto === 'ugyldig' ? '<span class="err">' + esc(v.bruttoMapping) + ' findes ikke</span>' : '<span class="warn">ikke valgt</span>') + '</td><td>' + valgListe(v) + '</td></tr>').join('') + '</table>';
+  if (mangler.length) h += pl(mangler.length + ' momskode(r) er ikke valgt: ' + mangler.map(v => esc(v.uniconta)).join(', ') + '.', 'Vælg e-conomic-momskoden for hver linje og tryk "Gem momskoder". Forslaget er samme kode, hvis den findes i e-conomic – kontrollér det.', '<button id="gemMoms">Gem momskoder i MappingKilde</button>', !mangler.some(v => v.nyeKonti > 0 && !v.ok));
+  else h += '<div class="row" style="margin-top:8px"><button class="sec" id="gemMoms">Gem ændrede momskoder</button></div>';
+  h += '<div id="momsMsg"></div>';
+  el.innerHTML = h;
+  document.getElementById('gemMoms').onclick = async (e) => {
+    e.stopPropagation(); const k = e.target; k.disabled = true; const m = document.getElementById('momsMsg');
+    const valg = {}; document.querySelectorAll('[data-moms]').forEach(s => { if (s.value) valg[s.dataset.moms] = s.value; });
+    besked(m, '⏳ Gemmer i MappingKilde via Excel … Luk MappingKilde i Excel, hvis den er åben.');
+    try {
+      const g = await api('/api/aftale/' + NR + '/moms-valg', {valg});
+      if (!g.ok) { besked(m, pl(esc(g.fejl).replace(/\\n/g, '<br>'), 'Luk MappingKilde i Excel og prøv igen.', aabnKnap('sti', 'Åbn loggen', g.log)), ''); k.disabled = false; return; }
+      koerAlt();
+    } catch (err) { besked(m, esc(err.message), 'err'); k.disabled = false; }
+  };
+  saet(3, mangler.length ? 'warn' : 'ok', mangler.length ? 'momskoder mangler til brutto' : 'momskoder valgt');
+}
+
+// 4. Klar i e-conomic
+async function trin4() {
+  saet(4, 'vent');
   try {
     const r = await api('/api/aftale/' + NR + '/kontrol', {});
-    const farve = r.status === 'KLAR' ? 'ok' : r.status === 'STOP' ? 'err' : 'warn';
-    const tekst = {KLAR: 'KLAR TIL IMPORT', KONTROLLER: 'KONTROLLÉR', STOP: 'STOP – RET MANGLER'}[r.status];
-    let h = '<div style="font-size:16px;margin-bottom:8px" class="' + farve + '">' + tekst + '</div>';
-    h += '<div class="small">' + esc(r.firmanavn) + ' · ' + esc(r.kilde.totalbackup) + ' · ' + r.kilde.poster + ' poster · ' + r.kilde.kontiMedBevaegelse + ' konti med bevægelser (' + r.kilde.kontiValgt + ' inkl. sum/overskrift) · MappingKilde: ' + (r.mappingKilde ? r.mappingKilde.konti + ' konti, ' + r.mappingKilde.moms + ' momskoder' : 'ingen') + '</div>';
-    if (r.fund.length) h += '<ul>' + r.fund.map(f => '<li class="' + (f.niveau === 'STOP' ? 'err' : 'warn') + '">' + esc(f.omraade) + ': ' + esc(f.tekst) + '</li>').join('') + '</ul>';
-    if (r.konti.mangler.length) h += '<h2 style="margin-top:12px">Konti, der mangler i e-conomic (' + r.konti.mangler.length + ')</h2><table><tr><th>Uniconta</th><th>e-conomic</th><th>Navn</th><th>Type</th><th>Moms</th></tr>' + r.konti.mangler.map(k => '<tr><td>' + esc(k.uniconta) + '</td><td>' + esc(k.economic) + (k.mappet ? ' <span class="small">(mappet)</span>' : '') + '</td><td>' + esc(k.navn) + '</td><td>' + esc(k.type) + '</td><td>' + esc(k.moms) + '</td></tr>').join('') + '</table>';
-    if (r.moms.length) h += '<h2 style="margin-top:12px">Momskoder</h2><table><tr><th>Uniconta</th><th>e-conomic</th><th>Linjer</th><th>Nye konti</th><th>Status</th><th>Brutto (MappingKilde)</th></tr>' + r.moms.map(v => '<tr><td>' + esc(v.uniconta) + '</td><td>' + esc(v.economic) + '</td><td>' + v.linjer + '</td><td>' + v.nyeKonti + '</td><td class="' + (v.ok ? 'ok' : 'err') + '">' + (v.ok ? (v.maade === 'mapped' ? 'Mappet' : 'Findes') : esc(v.tekst)) + '</td><td class="' + ({ok: 'ok', mangler: 'warn', ugyldig: 'err'}[v.brutto] || 'small') + '">' + ({ok: esc(v.bruttoMapping), mangler: 'Mangler EconomicVærdi', ugyldig: esc(v.bruttoMapping) + ' findes ikke i e-conomic', 'ikke relevant': '–'}[v.brutto] || '') + '</td></tr>').join('') + '</table>';
-    h += '<h2 style="margin-top:12px">Kassekladde og regnskabsår</h2><table><tr><td style="width:160px">Kladde</td><td>' + esc(r.kladde.navn) + (r.kladde.antal === 1 ? ' (nr. ' + esc(r.kladde.nummer) + '): ' + r.kladde.linjer + ' linjer' : ': fundet ' + r.kladde.antal + ' gange') + '</td></tr><tr><td>Regnskabsår</td><td>' + r.regnskabsaar.map(y => esc(y.navn) + ' (' + esc(y.fra) + ' – ' + esc(y.til) + ')').join(', ') + '</td></tr></table>';
-    h += '<div class="small" style="margin-top:6px">Gemt: ' + esc(r.logFil) + '</div>';
-    besked(m, h, '');
-  } catch (err) { besked(m, esc(err.message), 'err'); }
-  e.target.disabled = false;
-};`;
+    const linjer = []; let vaerst = 'ok';
+    const punkt = (st, titel, tekst) => { linjer.push('<div class="punkt s-' + st + '"><div>' + IKON[st] + ' <b>' + titel + '</b></div><div class="pTekst">' + tekst + '</div></div>'); if (st === 'err' || (st === 'warn' && vaerst === 'ok')) vaerst = st; };
+    // Regnskabsår
+    const aarListe = r.regnskabsaar.length ? r.regnskabsaar.map(y => esc(y.navn) + ' (' + esc(y.fra) + ' – ' + esc(y.til) + ')').join(', ') : 'ingen';
+    if (r.regnskabsaarMangler) punkt('err', 'Regnskabsår', pl('Bogføringsdatoer fra ' + esc(r.regnskabsaarMangler.fra) + ' til ' + esc(r.regnskabsaarMangler.til) + ' er ikke dækket af et regnskabsår (' + r.regnskabsaarMangler.antal + ' datoer). Regnskabsår i e-conomic: ' + aarListe + '.', 'Opret de manglende regnskabsår i e-conomic, så de dækker perioden. Tryk derefter "Kontrollér igen".'));
+    else punkt('ok', 'Regnskabsår', aarListe);
+    // Konti
+    const kontiStop = r.fund.filter(f => f.omraade === 'Konti');
+    if (r.konti.mangler.length || kontiStop.length) {
+      const tabel = r.konti.mangler.length ? '<table style="margin-top:6px"><tr><th>Uniconta</th><th>e-conomic</th><th>Navn</th><th>Moms</th></tr>' + r.konti.mangler.slice(0, 50).map(k => '<tr><td>' + esc(k.uniconta) + '</td><td>' + esc(k.economic) + (k.mappet ? ' <span class="small">(mappet)</span>' : '') + '</td><td>' + esc(k.navn) + '</td><td>' + esc(k.moms) + '</td></tr>').join('') + '</table>' : '';
+      punkt('err', 'Konti', pl(kontiStop.map(f => esc(f.tekst)).join(' '), 'Opret kontiene i e-conomic, eller skriv den e-conomic-konto, de skal bogføres på, i MappingKilde (fanen Konti, kolonnen EconomicKonto). Importfil til kontoplanen kommer i v0.5.1.', aabnKnap('mappingkilde', 'Åbn MappingKilde')) + tabel);
+    } else punkt('ok', 'Konti', 'Alle ' + r.kilde.kontiValgt + ' konti (heraf ' + r.kilde.kontiMedBevaegelse + ' med bevægelser) findes i e-conomic.');
+    // Momskoder på nye konti (altid nødvendigt)
+    const momsStop = r.fund.filter(f => f.omraade === 'Moms' && f.niveau === 'STOP');
+    if (momsStop.length) punkt('err', 'Momskoder på konti, der skal oprettes', pl(momsStop.map(f => esc(f.tekst)).join(' '), 'Vælg momskoden i trin 3 eller opret den i e-conomic.'));
+    // Kassekladde
+    const k = r.kladde;
+    if (k.antal !== 1) punkt('err', 'Kassekladde', pl('Kassekladden \\'' + esc(k.navn) + '\\' findes ' + k.antal + ' gange i e-conomic (skal findes præcis én gang).', k.antal === 0 ? 'Opret en kassekladde med navnet \\'' + esc(k.navn) + '\\' i e-conomic.' : 'Omdøb, så kun én kladde hedder \\'' + esc(k.navn) + '\\'.'));
+    else if (k.linjer) punkt('warn', 'Kassekladde', pl('\\'' + esc(k.navn) + '\\' (nr. ' + esc(k.nummer) + ') indeholder ' + k.linjer + ' linjer. En import kræver en tom kladde.', 'Hvis linjerne er en tidligere import, så kør Efterkontrol under Værktøjer og bogfør dem i e-conomic, før næste import.', '', true));
+    else punkt('ok', 'Kassekladde', '\\'' + esc(k.navn) + '\\' (nr. ' + esc(k.nummer) + ') er tom.');
+    // Kunder og leverandører
+    punkt('graa', 'Kunder og leverandører', 'Kontrolleres i næste version (v0.5.1) – med EconAgents importfil til dem, der mangler i e-conomic.');
+    krop(4).innerHTML = linjer.join('') + '<div class="row" style="margin-top:10px"><button id="igen4">Kontrollér igen</button>' + aabnKnap('sti', 'Åbn kontrolrapporten', r.logFil) + '</div>';
+    document.getElementById('igen4').onclick = e => { e.stopPropagation(); koerAlt(); };
+    const fejl = linjer.filter(l => l.includes('punkt s-err')).length;
+    saet(4, vaerst, fejl ? fejl + ' skal rettes i e-conomic' : vaerst === 'warn' ? 'bør tjekkes' : 'klar');
+    trin3moms(r);
+  } catch (err) {
+    krop(4).innerHTML = pl(esc(err.message), 'Ret fejlen og tryk "Kontrollér igen".', '<button id="igen4">Kontrollér igen</button>');
+    document.getElementById('igen4').onclick = e => { e.stopPropagation(); koerAlt(); };
+    saet(4, 'err', 'kontrollen kunne ikke køre');
+  }
+}
+
+let KOERER = false;
+async function koerAlt() {
+  if (KOERER) return; KOERER = true;
+  try {
+    for (const n of [2, 3, 4]) saet(n, 'graa');
+    document.getElementById('pkKnap').disabled = true;
+    if (!(await trin1())) return;
+    if (!(await trin2())) return;
+    document.getElementById('pkKnap').disabled = false;
+    trin3fil();
+    await trin4();
+    if (!START.mappingKilde) saet(3, 'err', 'MappingKilde mangler');
+  } finally { KOERER = false; }
+}
+saet(5, 'ny'); document.getElementById('t5s').innerHTML = '<span class="small">Kør, når trin 1–2 er OK</span>';
+saet(6, 'graa'); document.getElementById('t6s').innerHTML = '<span class="small">Kommer i v0.4c</span>';
+const mkKnap = document.getElementById('mkKnap');
+if (mkKnap) mkKnap.onclick = async (e) => {
+  const m = document.getElementById('diagMsg'); e.target.disabled = true;
+  try { const r = await api('/api/aftale/' + NR + '/mappingkilde', {}); besked(m, 'Kopieret: ' + esc(r.kilde) + ' → ' + esc(r.maal), 'ok'); e.target.remove(); START.mappingKilde = true; koerAlt(); }
+  catch (err) { besked(m, esc(err.message), 'err'); e.target.disabled = false; }
+};
+koerAlt();
+`;
 
 const PROEVE_SCRIPT = `
 const fortolkDato = ${fortolkDato.toString()};

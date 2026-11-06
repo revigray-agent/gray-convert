@@ -70,20 +70,16 @@ const motorEnv = (aftale, ekstra = {}) => {
   return Object.assign(env, { ECONAGENT_AGREEMENT: aftale, ECONAGENT_CURRENCY_MODE: 'dkk' }, ekstra);
 };
 
-// v0.4.1: Opret/udfyld kundens MappingKilde fra Uniconta-stamdata med EconAgents eget trin (seedAgreementMappingSource).
-// Kører i sandkasse; resultatet lægges først i kundens aftalemappe, når motoren har gemt og kontrolleret det.
-// Findes filen, udfyldes kun tomme felter (EconAgents regel), og den tidligere fil gemmes som .previous.
-// Der skrives intet til e-conomic.
-export async function opretMappingKilde(aftale, stier, { vaelgInput = selectInputFiles, excelMinutter = 15 } = {}) {
-  aftale = String(aftale);
-  startKoersel(aftale, 'en udfyldning af MappingKilde');
+// Kører et MappingKilde-job i sandkassen og lægger resultatet i kundens aftalemappe, når motoren har gemt og kontrolleret det.
+// Tidligere fil gemmes som .previous (EconAgents publishFile). Der skrives intet til e-conomic.
+async function koerMappingJob(aftale, stier, { tilstand, hvad, art, filer = null, ekstra = {}, excelMinutter = 15 }) {
+  startKoersel(aftale, hvad);
   const start = Date.now();
   try {
-    const filer = vaelgInput(stier.input);
-    if (!filer.backupZipPath) throw new Error('STOP: Uniconta Totalbackup-ZIP mangler i input-mappen.');
-    const { korsel, sandkasse, agentData, originaler, foer } = lavSandkasse(aftale, stier, 'mappingkilde');
+    const { korsel, sandkasse, agentData, originaler, foer } = lavSandkasse(aftale, stier, art);
+    if (tilstand === 'moms' && !foer.mapping) throw new Error('STOP: MappingKilde findes ikke. Opret den først.');
     const jobFil = path.join(sandkasse, 'job.json');
-    fs.writeFileSync(jobFil, JSON.stringify({ tilstand: 'mapping', sandkasse, csvPath: filer.csvPath, backupZip: filer.backupZipPath, excelMinutter }, null, 2), 'utf8');
+    fs.writeFileSync(jobFil, JSON.stringify({ tilstand, sandkasse, csvPath: filer?.csvPath, backupZip: filer?.backupZipPath, excelMinutter, ...ekstra }, null, 2), 'utf8');
     const logFil = path.join(sandkasse, 'koersel.log');
     const kode = await koer(jobFil, motorEnv(aftale), logFil);
     const resultatFil = path.join(sandkasse, 'resultat.json');
@@ -106,6 +102,29 @@ export async function opretMappingKilde(aftale, stier, { vaelgInput = selectInpu
   } finally {
     igang.delete(aftale);
   }
+}
+
+// v0.4.1: Opret/udfyld kundens MappingKilde fra Uniconta-stamdata med EconAgents eget trin (seedAgreementMappingSource).
+// Findes filen, udfyldes kun tomme felter (EconAgents regel).
+export async function opretMappingKilde(aftale, stier, { vaelgInput = selectInputFiles, excelMinutter = 15 } = {}) {
+  aftale = String(aftale);
+  if (igang.has(aftale)) throw new Error(`Der kører allerede ${igang.get(aftale)} for aftalen. Vent, til den er færdig.`);
+  const filer = vaelgInput(stier.input);
+  if (!filer.backupZipPath) throw new Error('STOP: Uniconta Totalbackup-ZIP mangler i input-mappen.');
+  return koerMappingJob(aftale, stier, { tilstand: 'mapping', hvad: 'en udfyldning af MappingKilde', art: 'mappingkilde', filer, excelMinutter });
+}
+
+// v0.5.0: Gem valgte momskoder i MappingKilde/Moms (EconomicVærdi) med EconAgents eget gem-trin (applyMappingOperations, mode 'manual').
+// valg: { <Uniconta-kode>: <e-conomic-kode> }. gyldige: Set med e-conomics momskoder (kontrolleres før gem).
+export async function gemMomsValg(aftale, stier, valg, gyldige, { excelMinutter = 15 } = {}) {
+  aftale = String(aftale);
+  const linjer = Object.entries(valg || {}).map(([k, v]) => [String(k).trim(), String(v ?? '').trim()]).filter(([k, v]) => k && v);
+  if (!linjer.length) throw new Error('Der er ikke valgt nogen momskoder.');
+  for (const [k, v] of linjer) {
+    if (!/^[\wÆØÅæøå.+-]{1,20}$/.test(k)) throw new Error(`Ugyldig Uniconta-momskode: ${k}`);
+    if (!gyldige.has(v)) throw new Error(`Momskoden ${v} (valgt for ${k}) findes ikke i e-conomic.`);
+  }
+  return koerMappingJob(aftale, stier, { tilstand: 'moms', hvad: 'en gemning af momskoder', art: 'mappingkilde', ekstra: { valg: Object.fromEntries(linjer) }, excelMinutter });
 }
 
 // stier: { aftaleMappe, input, work } fra kunde.stierForAftale()
