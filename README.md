@@ -29,12 +29,7 @@ Første gang (mappen skal være tom):
 git clone https://github.com/revigray-agent/gray-convert F:\Convert
 ```
 
-Senere opdateringer:
-
-```
-cd /d F:\Convert
-git pull
-```
+Senere opdateringer: dobbeltklik på `Opdater Convert.cmd`. Den stopper Convert, henter den nyeste version, kører testene og starter Convert igen. Fejler testene, startes den forrige version igen.
 
 ## Start
 

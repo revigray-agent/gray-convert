@@ -52,7 +52,7 @@ function kundeInfo(nr) {
   catch (e) { return { kundenr, fejl: e.message }; }
 }
 
-export function lavServer({ port }) {
+export function lavServer({ port, stop = () => process.exit(0) }) {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
@@ -64,6 +64,12 @@ export function lavServer({ port }) {
       let m;
       if (req.method === 'GET' && (m = /^\/aftale\/([1-9]\d{0,11})$/.exec(p))) {
         return html(res, aftaleSide({ nr: m[1], status: E.status(m[1]), kunde: kundeInfo(m[1]), indst: I.hent() }));
+      }
+      // Bruges af "Opdater Convert.cmd" til at stoppe programmet pænt (kun fra denne maskine, se lokal())
+      if (req.method === 'POST' && p === '/api/stop') {
+        json(res, 200, { stopper: true });
+        setTimeout(stop, 200);
+        return;
       }
       if (req.method === 'GET' && p === '/api/status') return json(res, 200, { navn: NAVN, version: VERSION });
       if (req.method === 'GET' && p === '/api/hent-token/status') return json(res, 200, E.hentTokenStatus());

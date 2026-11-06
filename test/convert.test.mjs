@@ -156,3 +156,21 @@ test('webserver: forside og aftaleside virker, fremmed Host-header afvises', asy
     assert.equal((await fetch(`${base}/aftale/0123`)).status, 404);
   } finally { await new Promise(r => srv.close(r)); }
 });
+
+test('webserver: /api/stop stopper kun ved kald fra denne maskine', async () => {
+  let stoppet = 0;
+  const srv = lavServer({ port: 0, stop: () => { stoppet++; } });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  srv.removeAllListeners('request');
+  const ny = lavServer({ port, stop: () => { stoppet++; } });
+  srv.on('request', (req, res) => ny.emit('request', req, res));
+  try {
+    const fremmed = await fetch(`http://127.0.0.1:${port}/api/stop`, { method: 'POST', headers: { Origin: 'http://ondsindet.example' } });
+    assert.equal(fremmed.status, 403);
+    const r = await fetch(`http://127.0.0.1:${port}/api/stop`, { method: 'POST' });
+    assert.equal((await r.json()).stopper, true);
+    await new Promise(r2 => setTimeout(r2, 300));
+    assert.equal(stoppet, 1);
+  } finally { await new Promise(r => srv.close(r)); }
+});
