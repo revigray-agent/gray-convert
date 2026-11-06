@@ -136,7 +136,8 @@ document.getElementById('hent').onclick = async (e) => {
   }, 1500);
 };
 ${KUNDE_SCRIPT}
-${KONTROL_SCRIPT}`);
+${KONTROL_SCRIPT}
+${DIAGNOSE_SCRIPT}`);
 }
 
 // Kunde og input (v0.2): kundenummer indtastes første gang (B23), kundemappen findes i klientdata-mappen (B11)
@@ -155,7 +156,11 @@ ${rodMangler ? '<div class="msg err">Klientdata-mappen er ikke angivet. Angiv de
 <p class="small">Sammenligner Uniconta-input med e-conomic: konti, momskoder, kassekladden '${esc(KLADDE)}' og regnskabsår. Læser kun – der skrives intet til e-conomic. Resultatet gemmes i work\\kontrol.</p>
 <table><tr><td style="width:160px">MappingKilde</td><td id="mkStatus">${kunde.kundemappe ? (kunde.mappingKilde ? '<span class="ok">Findes i aftalemappen</span>' : '<span class="warn">Ingen – kontrollen kører uden gemte mappings</span>') : '–'}</td></tr></table>
 <div class="row" style="margin-top:8px"><button id="kontrolKnap" ${kunde.kundemappe ? '' : 'disabled'}>Kør kontrol</button>${kunde.kundemappe && !kunde.mappingKilde ? '<button class="sec" id="mkKnap">Kopiér MappingKilde fra EconAgent</button>' : ''}</div>
-<div id="kontrolMsg"></div></div>`;
+<div id="kontrolMsg"></div></div>
+<div class="panel"><h2>Diagnose</h2>
+<p class="small"><b>Bilagsdiagnose</b> viser pr. år, hvor mange posteringer der har en fysisk reference, og om referencen findes som fil i bilags-ZIP'en (bilagsmotorens egen regel). <b>Sammenlign kladde</b> holder kassekladden '${esc(KLADDE)}' op mod Uniconta bilag for bilag. Begge læser kun.</p>
+<div class="row"><button id="bilagKnap" ${kunde.kundemappe ? '' : 'disabled'}>Bilagsdiagnose</button><button class="sec" id="kladdeKnap" ${kunde.kundemappe ? '' : 'disabled'}>Sammenlign kladde med Uniconta</button></div>
+<div id="diagMsg"></div></div>`;
 }
 
 const KUNDE_SCRIPT = `
@@ -209,6 +214,44 @@ document.getElementById('kontrolKnap').onclick = async (e) => {
     if (r.konti.mangler.length) h += '<h2 style="margin-top:12px">Konti, der mangler i e-conomic (' + r.konti.mangler.length + ')</h2><table><tr><th>Uniconta</th><th>e-conomic</th><th>Navn</th><th>Type</th><th>Moms</th></tr>' + r.konti.mangler.map(k => '<tr><td>' + esc(k.uniconta) + '</td><td>' + esc(k.economic) + (k.mappet ? ' <span class="small">(mappet)</span>' : '') + '</td><td>' + esc(k.navn) + '</td><td>' + esc(k.type) + '</td><td>' + esc(k.moms) + '</td></tr>').join('') + '</table>';
     if (r.moms.length) h += '<h2 style="margin-top:12px">Momskoder</h2><table><tr><th>Uniconta</th><th>e-conomic</th><th>Linjer</th><th>Nye konti</th><th>Status</th></tr>' + r.moms.map(v => '<tr><td>' + esc(v.uniconta) + '</td><td>' + esc(v.economic) + '</td><td>' + v.linjer + '</td><td>' + v.nyeKonti + '</td><td class="' + (v.ok ? 'ok' : 'err') + '">' + (v.ok ? (v.maade === 'mapped' ? 'Mappet' : 'Findes') : esc(v.tekst)) + '</td></tr>').join('') + '</table>';
     h += '<h2 style="margin-top:12px">Kassekladde og regnskabsår</h2><table><tr><td style="width:160px">Kladde</td><td>' + esc(r.kladde.navn) + (r.kladde.antal === 1 ? ' (nr. ' + esc(r.kladde.nummer) + '): ' + r.kladde.linjer + ' linjer' : ': fundet ' + r.kladde.antal + ' gange') + '</td></tr><tr><td>Regnskabsår</td><td>' + r.regnskabsaar.map(y => esc(y.navn) + ' (' + esc(y.fra) + ' – ' + esc(y.til) + ')').join(', ') + '</td></tr></table>';
+    h += '<div class="small" style="margin-top:6px">Gemt: ' + esc(r.logFil) + '</div>';
+    besked(m, h, '');
+  } catch (err) { besked(m, esc(err.message), 'err'); }
+  e.target.disabled = false;
+};`;
+
+const DIAGNOSE_SCRIPT = `
+const fmt = n => Number(n).toLocaleString('da-DK', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const liste = (l, f) => l.length ? '<table>' + l.slice(0, 25).map(f).join('') + '</table>' + (l.length > 25 ? '<div class="small">… og ' + (l.length - 25) + ' flere (se logfilen)</div>' : '') : '';
+document.getElementById('bilagKnap').onclick = async (e) => {
+  const m = document.getElementById('diagMsg'); e.target.disabled = true; besked(m, 'Undersøger bilag …');
+  try {
+    const r = await api('/api/aftale/' + NR + '/bilagsdiagnose', {});
+    let h = '<div class="small">' + esc(r.totalbackup) + (r.bilagsZip ? ' · ' + esc(r.bilagsZip.fil) + ': ' + (r.bilagsZip.fejl ? esc(r.bilagsZip.fejl) : r.bilagsZip.filer + ' filer, ' + r.bilagsZip.filerMedRef + ' med referencenummer i navnet') : ' · <span class="err">ingen bilags-ZIP</span>') + '</div>';
+    if (r.koblingsfejl) h += '<div class="err">Koblingsfejl: ' + esc(r.koblingsfejl) + '</div>';
+    h += '<table style="margin-top:8px"><tr><th>År</th><th>Linjer</th><th>Linjer med ref.</th><th>Bilag</th><th>Bilag med ref.</th><th>Referencer</th><th>Fil findes</th><th>Fil mangler</th><th>Tvetydige</th></tr>' +
+      r.aar.map(a => '<tr><td>' + esc(a.aar) + '</td><td>' + a.linjer + '</td><td>' + a.linjerMedRef + '</td><td>' + a.bilag + '</td><td>' + a.bilagMedRef + '</td><td>' + a.refs + '</td><td class="ok">' + a.refsIZip + '</td><td class="' + (a.refsMangler ? 'err' : '') + '">' + a.refsMangler + '</td><td>' + a.tvetydige + '</td></tr>').join('') + '</table>';
+    for (const a of r.aar) if (a.eksemplerMangler.length) h += '<div class="small">' + esc(a.aar) + ' – referencer uden fil, fx: ' + a.eksemplerMangler.map(esc).join(', ') + '</div>';
+    if (r.filerUdenPostering.antal) h += '<div class="small">Filer i ZIP uden postering: ' + r.filerUdenPostering.antal + ' (fx ' + r.filerUdenPostering.eksempler.map(esc).join(', ') + ')</div>';
+    if (r.bilagsZip && r.bilagsZip.filerUdenRef) h += '<div class="small">Filer uden referencenummer i navnet: ' + r.bilagsZip.filerUdenRef + ' (fx ' + r.bilagsZip.eksemplerUdenRef.map(esc).join(', ') + ')</div>';
+    h += '<div class="small" style="margin-top:6px">Gemt: ' + esc(r.logFil) + '</div>';
+    besked(m, h, '');
+  } catch (err) { besked(m, esc(err.message), 'err'); }
+  e.target.disabled = false;
+};
+document.getElementById('kladdeKnap').onclick = async (e) => {
+  const m = document.getElementById('diagMsg'); e.target.disabled = true; besked(m, 'Henter kladden fra e-conomic …');
+  try {
+    const r = await api('/api/aftale/' + NR + '/kladde-sammenligning', {});
+    const ok = !r.forskel.length && !r.kunKladde.length && !r.kunUniconta.length;
+    let h = '<div style="font-size:15px" class="' + (ok ? 'ok' : 'warn') + '">' + esc(r.konklusion) + '</div>' +
+      '<table style="margin-top:8px"><tr><th></th><th>Linjer</th><th>Bilag</th><th>Debet</th></tr>' +
+      '<tr><td>Kladde ' + esc(r.kladde.navn) + ' (nr. ' + esc(r.kladde.nummer) + ', år ' + r.kladde.aar.map(esc).join(', ') + ')</td><td>' + r.kladde.linjer + '</td><td>' + r.kladde.bilag + '</td><td>' + fmt(r.kladde.debet) + '</td></tr>' +
+      '<tr><td>Uniconta, samme år</td><td>' + r.uniconta.linjer + '</td><td>' + r.uniconta.bilag + '</td><td>' + fmt(r.uniconta.debet) + '</td></tr></table>' +
+      '<div class="small">Bilag med samme debetbeløb: ' + r.ens + '. Kladdens nettobeløb: ' + fmt(r.kladde.netto) + '.</div>';
+    if (r.forskel.length) h += '<h2 style="margin-top:10px">Beløbsforskel (' + r.forskel.length + ')</h2>' + liste(r.forskel, x => '<tr><td>' + esc(x.aar) + '</td><td>Bilag ' + esc(x.bilag) + '</td><td>Kladde ' + fmt(x.kladdeDebet) + '</td><td>Uniconta ' + fmt(x.unicontaDebet) + '</td></tr>');
+    if (r.kunKladde.length) h += '<h2 style="margin-top:10px">Kun i kladden (' + r.kunKladde.length + ')</h2>' + liste(r.kunKladde, x => '<tr><td>' + esc(x.aar) + '</td><td>Bilag ' + esc(x.bilag) + '</td><td>' + x.linjer + ' linjer</td><td>' + fmt(x.debet) + '</td></tr>');
+    if (r.kunUniconta.length) h += '<h2 style="margin-top:10px">Kun i Uniconta (' + r.kunUniconta.length + ')</h2>' + liste(r.kunUniconta, x => '<tr><td>' + esc(x.aar) + '</td><td>Bilag ' + esc(x.bilag) + '</td><td>' + x.linjer + ' linjer</td><td>' + fmt(x.debet) + '</td></tr>');
     h += '<div class="small" style="margin-top:6px">Gemt: ' + esc(r.logFil) + '</div>';
     besked(m, h, '');
   } catch (err) { besked(m, esc(err.message), 'err'); }

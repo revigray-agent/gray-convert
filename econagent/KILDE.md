@@ -16,3 +16,5 @@ Mappestrukturen er bevaret, så filernes egne imports virker uden ændringer. Re
 | `0adccbbbc0f534a860c9d461217b7232e3ed7bcc9b953d9b37112defa4fd8dcf` | `src/vat-policy.mjs` |
 | `6a6b720bc359ea8823164654da1e542f00bca68bb901ceabba370718cb07ec77` | `src/xlsx-read.mjs` |
 | `4d3a7ce8172958b795d64f852b55e77d1c76d3be04152ccd72baa07425541bbf` | `core/economic-readonly.mjs` |
+| `8ef246a614706ab89f4ae5e70b11fdb81446276d5e6fd7c4a84f50e773c7ef2b` | `core/bilag-v098/source-map.mjs` |
+| `78725659defa5f52aa84a0d0f8047770859237e2e23deeb3b154c8a2d23d223a` | `core/bilag-v098/source-csv.mjs` |

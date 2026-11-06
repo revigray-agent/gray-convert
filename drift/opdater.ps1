@@ -55,8 +55,9 @@ Skriv "Henter nyeste version fra GitHub ..."
 if ($LASTEXITCODE -ne 0) { Stop-Med 'Kunne ikke hente fra GitHub. Programmet er ikke aendret.' }
 $Ny = (& git rev-parse origin/main).Trim()
 if ($Ny -eq $Foer) {
-  Skriv "Du har allerede den nyeste version ($($Foer.Substring(0,7)))." 'Green'
-  if (-not (Lytter)) { Start-Process -FilePath (Join-Path $App 'Start Convert.cmd') -WorkingDirectory $App }
+  Skriv "Du har allerede den nyeste version ($($Foer.Substring(0,7))). Genstarter GRAY Convert ..." 'Green'
+  Stop-Convert
+  Start-Process -FilePath (Join-Path $App 'Start Convert.cmd') -WorkingDirectory $App
   exit 0
 }
 
