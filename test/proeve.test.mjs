@@ -51,6 +51,7 @@ test('kun finans, netto: alle linjer, balance, afstemning pr. konto og kundens f
   assert.ok(r.sandkasse.importfil.endsWith(`EconAgent-reskontro-import-${A}.csv`));
   assert.equal(r.mappe, path.join(st.work, 'proevekonvertering', r.korsel));
   assert.ok(fs.existsSync(path.join(r.mappe, r.sandkasse.importfil)));
+  assert.equal(r.importfilSti, path.join(r.mappe, r.sandkasse.importfil));
   assert.ok(fs.existsSync(path.join(st.work, 'proevekonvertering', r.korsel, 'resultat.json')));
   assert.deepEqual(fs.readdirSync(st.output), [], 'output-mappen hos kunden røres ikke');
 });

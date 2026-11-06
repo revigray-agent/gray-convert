@@ -27,6 +27,12 @@ test('åbn: kun stier i aftalemappen, og kun Windows starter Stifinder', () => {
   assert.equal(r.aabnet, process.platform === 'win32');
   assert.equal(kald.length, process.platform === 'win32' ? 1 : 0);
   assert.throws(() => aabn(st, '2471807', { hvad: 'mappingkilde' }), /Findes ikke/);
+  const fil = path.join(st.output, 'leverandoerer.csv'); fs.writeFileSync(fil, 'x');
+  const kald2 = [];
+  const v = aabn(st, '2471807', { hvad: 'sti', sti: fil, marker: true }, { start: (exe, a, verbatim) => kald2.push([exe, a, verbatim]) });
+  assert.equal(v.markeret, true);
+  if (process.platform === 'win32') assert.deepEqual(kald2, [['explorer.exe', [`/select,"${fil}"`], true]]);
+  assert.equal(aabn(st, '2471807', { hvad: 'output', marker: true }, { start: () => {} }).markeret, false, 'en mappe åbnes som mappe');
   assert.throws(() => aabn(st, '2471807', { hvad: 'noget' }), /Ukendt/);
 });
 

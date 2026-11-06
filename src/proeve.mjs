@@ -151,7 +151,7 @@ export async function proevekonvertering(aftale, stier, valg = {}, { vaelgInput 
     const efter = { mapping: digest(originaler.mapping), historik: digest(originaler.historik) };
     const uroert = foer.mapping === efter.mapping && foer.historik === efter.historik;
     const samlet = {
-      ...r, korsel, valg: v, omfangTekst: OMFANG[v.omfang], mappe: sandkasse, log: logFil,
+      ...r, korsel, valg: v, omfangTekst: OMFANG[v.omfang], mappe: sandkasse, log: logFil, importfilSti: r.sandkasse?.importfil ? path.join(sandkasse, r.sandkasse.importfil) : null,
       input: { totalbackup: path.basename(filer.backupZipPath), finansfil: path.relative(stier.aftaleMappe, filer.csvPath) },
       originaler: { mappingKilde: Boolean(foer.mapping), importHistorik: Boolean(foer.historik), uroert },
       varighedSek: Math.round((Date.now() - start) / 1000),

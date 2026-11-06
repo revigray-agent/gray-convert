@@ -15,9 +15,14 @@ export function tilladtSti(aftaleMappe, sti) {
 }
 
 // hvad: input | output | work | aftale | mappingkilde | sti (relativ eller absolut inden for aftalemappen)
-export function aabn(stier, aftale, { hvad, sti } = {}, { start = (exe, args) => spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref() } = {}) {
+// marker: åbn Stifinder i mappen med filen markeret (explorer.exe /select,"<fil>") – bruges før upload i e-conomic.
+export function aabn(stier, aftale, { hvad, sti, marker = false } = {}, { start = (exe, args, verbatim) => spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: false, windowsVerbatimArguments: Boolean(verbatim) }).unref() } = {}) {
   const kendte = { input: stier.input, output: stier.output, work: stier.work, aftale: stier.aftaleMappe, mappingkilde: path.join(stier.aftaleMappe, `MappingKilde-${aftale}.xlsx`) };
   const maal = tilladtSti(stier.aftaleMappe, hvad === 'sti' ? sti : kendte[hvad] ?? (() => { throw new Error(`Ukendt: ${hvad}`); })());
-  if (process.platform === 'win32') start('explorer.exe', [maal]);
-  return { aabnet: process.platform === 'win32', sti: maal };
+  const vis = marker && fs.statSync(maal).isFile();
+  if (process.platform === 'win32') {
+    if (vis) start('explorer.exe', [`/select,"${maal}"`], true);
+    else start('explorer.exe', [maal]);
+  }
+  return { aabnet: process.platform === 'win32', sti: maal, markeret: vis };
 }

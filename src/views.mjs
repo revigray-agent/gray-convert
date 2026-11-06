@@ -41,6 +41,7 @@ button.sec,.btn.sec{background:transparent;color:var(--accent);border:1px solid 
 .pl.gul{border-color:#f0d58a;background:#fff8e1;color:#5a4300}.pl.gul .lbl{color:#8a6100}
 @media (prefers-color-scheme:dark){.pl.gul{background:#3a3220;color:#ffe9b0;border-color:#6b5a30}.pl.gul .lbl{color:#ffcc80}}
 details summary{cursor:pointer}
+.fil{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:6px}.sti{font:12px/1.4 Consolas,monospace;color:var(--quiet);word-break:break-all;margin:2px 0 6px;user-select:all}
 `;
 
 const KLIENT = `
@@ -135,7 +136,7 @@ ${trin(5, 'Prøvekonvertering (skriver intet)', proeve)}
 ${trin(6, 'Import til kassekladde', '<p class="small">Kommer i v0.4c: import via e-conomic med profilen Agent, efterkontrol og ImportHistorik. Der bogføres aldrig.</p>')}
 </div>${vaerktoejer}`, `
 const NR = ${JSON.stringify(String(nr))};
-const START = ${JSON.stringify({ token: !!status.token, harApp: !!status.harApp, harAgent: !!status.harAgent, kundenr: kunde.kundenr || '', kundemappe: kunde.kundemappe || '', aftaleMappe: kunde.aftaleMappe || '', input: kunde.input || '', kundeFejl: kunde.fejl || '', mappingKilde: !!kunde.mappingKilde, rodMangler })};
+const START = ${JSON.stringify({ token: !!status.token, harApp: !!status.harApp, harAgent: !!status.harAgent, kundenr: kunde.kundenr || '', kundemappe: kunde.kundemappe || '', aftaleMappe: kunde.aftaleMappe || '', input: kunde.input || '', stier: { input: kunde.input || '', output: kunde.output || '', work: kunde.work || '', aftale: kunde.aftaleMappe || '', mappingkilde: kunde.mappingFil || '' }, kundeFejl: kunde.fejl || '', mappingKilde: !!kunde.mappingKilde, rodMangler })};
 ${GUIDE_SCRIPT}
 ${PROEVE_SCRIPT}
 ${DIAGNOSE_SCRIPT}`);
@@ -159,11 +160,23 @@ document.querySelectorAll('.trinHoved').forEach(h => h.onclick = () => { const k
 function pl(problem, hvad, knapper, gul) {
   return '<div class="pl' + (gul ? ' gul' : '') + '"><div><span class="lbl">' + (gul ? 'Bemærk' : 'Problem') + '</span>' + problem + '</div>' + (hvad ? '<div><span class="lbl">Det skal du gøre</span><b>' + hvad + '</b></div>' : '') + (knapper ? '<div class="row" style="margin-top:8px">' + knapper + '</div>' : '') + '</div>';
 }
-const aabnKnap = (hvad, tekst, sti) => '<button class="sec" data-aaben="' + hvad + '"' + (sti ? ' data-sti="' + esc(sti) + '"' : '') + '>' + tekst + '</button>';
+// Åbn (Stifinder/Excel), Vis i mappe (filen markeret) og Kopiér sti – v0.5.2
+const stiFor = (hvad, sti) => sti || (START.stier || {})[hvad] || '';
+const kopiKnap = sti => sti ? '<button class="sec" data-kopi="' + esc(sti) + '" title="' + esc(sti) + '">Kopiér sti</button>' : '';
+const aabnKnap = (hvad, tekst, sti) => '<button class="sec" data-aaben="' + hvad + '"' + (sti ? ' data-sti="' + esc(sti) + '"' : '') + '>' + tekst + '</button>' + kopiKnap(stiFor(hvad, sti));
+const visKnap = sti => '<button class="sec" data-aaben="sti" data-marker="1" data-sti="' + esc(sti) + '">Vis i mappe</button>';
+// En fil med sti som tekst og de tre knapper
+const filLinje = (navn, sti, beskrivelse) => '<div class="fil"><div><b>' + esc(navn) + '</b>' + (beskrivelse ? ' <span class="small">– ' + esc(beskrivelse) + '</span>' : '') + '</div><div class="sti">' + esc(sti) + '</div><div class="row">' + kopiKnap(sti) + visKnap(sti) + '<button class="sec" data-aaben="sti" data-sti="' + esc(sti) + '">Åbn</button></div></div>';
+async function kopier(tekst) {
+  try { await navigator.clipboard.writeText(tekst); return true; }
+  catch { const t = document.createElement('textarea'); t.value = tekst; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok; }
+}
 document.addEventListener('click', async ev => {
+  const k = ev.target.closest('[data-kopi]');
+  if (k) { ev.stopPropagation(); const ok = await kopier(k.dataset.kopi); const gl = k.textContent; k.textContent = ok ? 'Kopieret ✓' : 'Kunne ikke kopiere'; setTimeout(() => { k.textContent = gl; }, 1800); return; }
   const b = ev.target.closest('[data-aaben]'); if (!b) return;
   ev.stopPropagation();
-  try { const r = await api('/api/aftale/' + NR + '/aaben', {hvad: b.dataset.aaben, sti: b.dataset.sti}); if (!r.aabnet) alertSti(b, r.sti); }
+  try { const r = await api('/api/aftale/' + NR + '/aaben', {hvad: b.dataset.aaben, sti: b.dataset.sti, marker: b.dataset.marker === '1'}); if (!r.aabnet) alertSti(b, r.sti); }
   catch (err) { alertSti(b, err.message); }
 });
 function alertSti(b, t) { const s = document.createElement('div'); s.className = 'small'; s.textContent = t; b.parentNode.appendChild(s); }
@@ -344,7 +357,7 @@ function visStamdata(r) {
   const tid = String(r.korsel || '').replace('T', ' ').slice(0, 16);
   const tabel = (rows, felter, navne) => rows.length ? '<table style="margin-top:6px"><tr>' + navne.map(n => '<th>' + n + '</th>').join('') + '</tr>' + rows.map(x => '<tr>' + felter.map(f => '<td>' + esc(x[f]) + '</td>').join('') + '</tr>').join('') + '</table>' : '';
   const fil = navn => (r.filer || []).find(f => f.navn.startsWith(navn));
-  const filKnap = f => f ? aabnKnap('sti', 'Åbn ' + esc(f.navn), f.sti) : '';
+  const filKnap = f => f ? kopiKnap(f.sti) + visKnap(f.sti) : '';
   const dele = [];
   const sd = r.stamdata || {};
   const part = (titel, liste, tal, filnavn, gruppetekst) => {
@@ -363,10 +376,10 @@ function visStamdata(r) {
   const andre = (r.blokeringer || []).filter(b => !kendt.test(b));
   if (andre.length) dele.push(pl(andre.map(esc).join('<br>'), 'Se fanen Dashboard i Dashboard.xlsx for detaljer.', ''));
   const fejl = (r.lister.kreditorer.length + r.lister.debitorer.length + r.lister.betaling.length + (sd.konti?.missing || 0) + andre.length) > 0;
-  const filer = (r.filer || []).map(f => '<li>' + esc(f.navn) + ' <span class="small">– ' + esc(f.beskrivelse) + '</span></li>').join('');
+  const filer = (r.filer || []).map(f => filLinje(f.navn, f.sti, f.beskrivelse)).join('');
   el.innerHTML = hoved(fejl ? 'err' : 'ok', '<div class="small">Kontrolleret ' + esc(tid) + ' · ' + (r.lister.antal.kreditorer) + ' leverandører og ' + (r.lister.antal.debitorer) + ' kunder i Uniconta' + (r.arkiveret ? ' · tidligere filer flyttet til arkiv' : '') + '</div>' + dele.join('') +
-    (filer ? '<div style="margin-top:8px"><b>Filer i ' + esc(r.mappeOutput) + ':</b><ul style="margin:4px 0">' + filer + '</ul></div>' : '') +
-    '<div class="row" style="margin-top:8px">' + knap + (r.mappeOutput ? aabnKnap('sti', 'Åbn mappen med filerne', r.mappeOutput) : '') + filKnap(fil('Dashboard.xlsx')) + '</div>') + '<div id="stamMsg"></div>';
+    (filer ? '<div style="margin-top:10px"><b>Filer til e-conomic</b> <span class="small">– tryk "Kopiér sti" og indsæt stien i feltet Filnavn, når e-conomic beder om filen</span>' + filer + '</div>' : '') +
+    '<div class="row" style="margin-top:8px">' + knap + (r.mappeOutput ? aabnKnap('sti', 'Åbn mappen med filerne', r.mappeOutput) : '') + '</div>') + '<div id="stamMsg"></div>';
   bindStam(); saet4(fejl);
 }
 function bindStam() {
@@ -449,7 +462,7 @@ document.getElementById('pkKnap').onclick = async (e) => {
     if (bem.length) h += '<ul>' + bem.map(b => '<li class="warn">' + esc(b) + '</li>').join('') + '</ul>';
     if (af.afvigelser.length) h += '<h2 style="margin-top:10px">Afvigelser pr. konto' + (af.antalAfvigelser > af.afvigelser.length ? ' (første ' + af.afvigelser.length + ')' : '') + '</h2><table><tr><th>Konto</th><th>Kilde</th><th>Resultat</th><th>Forskel</th></tr>' + af.afvigelser.map(x => '<tr><td>' + esc(x.konto) + '</td><td>' + kr(x.kilde) + '</td><td>' + kr(x.resultat) + '</td><td class="err">' + kr(x.forskel) + '</td></tr>').join('') + '</table>';
     if (hi.forskelEksempler && hi.forskelEksempler.length) h += '<h2 style="margin-top:10px">Forskelle mod ImportHistorik (eksempler)</h2><table><tr><th>Bilag</th><th>Datoer</th><th>Årsag</th></tr>' + hi.forskelEksempler.map(x => '<tr><td>' + esc(x.voucher) + '</td><td>' + esc((x.dates || []).join(', ')) + '</td><td>' + esc(x.reason) + '</td></tr>').join('') + '</table>';
-    h += '<div class="small" style="margin-top:6px">Importfil (kun til gennemsyn): ' + esc(r.sandkasse.importfil) + '<br>Gemt i: ' + esc(r.sandkasse ? r.korsel : '') + ' · ' + esc(r.log) + '</div>';
+    h += '<div class="small" style="margin-top:6px">Kørsel ' + esc(r.korsel) + '. Importfilen er kun til gennemsyn – den importeres ikke.</div>' + filLinje('Importfil (gennemsyn)', r.importfilSti, 'kladdelinjerne som CSV') + filLinje('Log', r.log, '');
     besked(m, h, '');
   } catch (err) { besked(m, esc(err.message), 'err'); }
   e.target.disabled = false;

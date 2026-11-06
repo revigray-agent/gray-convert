@@ -52,7 +52,7 @@ function lokal(req, port) {
 function kundeInfo(nr) {
   const kundenr = K.hentKundenr(nr);
   if (!kundenr) return { kundenr: null };
-  try { const st = K.stierForAftale(nr, I.hent().klientdataRod); return { kundenr, ...st, mappingKilde: fs.existsSync(mappingFil(st, nr)), historik: fs.existsSync(historikFil(st, nr)) }; }
+  try { const st = K.stierForAftale(nr, I.hent().klientdataRod); return { kundenr, ...st, mappingFil: mappingFil(st, nr), mappingKilde: fs.existsSync(mappingFil(st, nr)), historik: fs.existsSync(historikFil(st, nr)) }; }
   catch (e) { return { kundenr, fejl: e.message }; }
 }
 
