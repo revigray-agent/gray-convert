@@ -166,6 +166,7 @@ Den eneste skrivning via REST-API er altså bilag. Finansimporten sker i brugerf
 | B20 | Udvikling og kørsel | Kildekoden ligger i `F:\Convert` (NAS-sharet `gfinans`, synkroniseres ikke). Versioner ligger i GitHub. Convert kører **direkte fra `F:\Convert`** og kan startes fra enhver pc. Det kan lade sig gøre, fordi Convert ikke har en database. Browserprofilen ligger lokalt på hver pc (`%LOCALAPPDATA%`). En låsefil forhindrer samtidig kørsel fra to pc'er. |
 | B21 | Adgang til `gfinans` | Kun Jesper har adgang (6.11.2026). Får andre adgang, skal `secrets` først flyttes til et sted, kun Jesper kan læse. |
 | B22 | Fejl i 2.6.8 | EconAgent rettes ikke, og der laves ingen 2.6.9. Fejlene kan ikke rettes enkelt: reskontrofejlen (HF2) kræver en afklaring af, om reglen eller testdataene er forkerte, og grenen `feature/full-reskontro-scope` indeholder allerede en anden, ikke-installeret "2.6.9". Convert overtager logikken med egne, opdaterede tests. HF2-reglen gennemgås, når reskontrodelen bygges. |
+| B23 | Kundenummer | Jesper skriver REVI-GRAY-kundenummeret første gang, en aftale åbnes. Convert gemmer det og viser straks den kundemappe i `O:\klientdata`, nummeret passer til. Ingen eller flere træf giver STOP. Senere forbedring: aflæs "Kundenr. hos REVI-GRAY" i Admin Central og advar ved uoverensstemmelse. |
 
 ## 10. Åbne spørgsmål
 Ingen.
