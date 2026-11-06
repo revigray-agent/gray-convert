@@ -3,7 +3,7 @@
 Konverteringsmotor i GRAY Finans (Uniconta → e-conomic). Afløser EconAgent, som kører videre, indtil Convert kan det samme.
 Krav, beslutninger og status står i `PROJEKT.md`.
 
-## Hvad kan den? (v0.4.0)
+## Hvad kan den? (v0.4.1)
 
 - Forside med valg af e-conomic-aftale.
 - Engangskopi af adgangen fra EconAgent: agentens login, AppSecretToken og alle verificerede aftaletokens. EconAgent ændres ikke.
@@ -12,6 +12,7 @@ Krav, beslutninger og status står i `PROJEKT.md`.
 - Kundenummer pr. aftale: indtastes første gang. Convert finder kundemappen `<klientdata>\<nr> <navn>` og opretter `GFinans\<aftale>\input`, `output` og `work`.
 - Læs Uniconta-input: Totalbackup-ZIP og ZIP med fysiske bilag fra `input`. Viser poster, periode, konti, debet/kredit og bilag. Bruger EconAgents egne moduler uændret (`econagent\Program`).
 - Kontrol før import: konti, momskoder, kassekladden 'EconAgent' og regnskabsår mod e-conomic med status KLAR / KONTROLLÉR / STOP. Bruger MappingKilde i aftalemappen (kan kopieres én gang fra EconAgent). Kun læsning.
+- Opret MappingKilde fra Uniconta-backuppen (EconAgents eget trin via Excel). Findes arket, udfyldes kun tomme felter.
 - Prøvekonvertering: konverterer input med EconAgents motor uden at skrive noget. Viser kladdelinjer pr. type, balance, afstemning mod kilden pr. e-conomic-konto og sammenligning med ImportHistorik. Motoren arbejder på kopier af MappingKilde og ImportHistorik i `work\proevekonvertering\<kørsel>`; kundens egne filer bliver kun læst.
 - Diagnose: efterkontrol af kladden mod ImportHistorik (som EconAgent), bilagsdiagnose pr. år og grov sammenligning af kladden med Uniconta. Kun læsning.
 

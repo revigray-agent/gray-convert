@@ -12,7 +12,7 @@ import { laesInput } from './input.mjs';
 import { kontrol, kopierMappingFraEconAgent, mappingFil } from './kontrol.mjs';
 import { bilagsdiagnose, sammenlignKladde } from './diagnose.mjs';
 import { efterkontrol, kopierHistorikFraEconAgent, historikFil } from './efterkontrol.mjs';
-import { proevekonvertering } from './proeve.mjs';
+import { proevekonvertering, opretMappingKilde } from './proeve.mjs';
 import { NAVN, VERSION, laasFil } from './stier.mjs';
 import { forside, aftaleSide } from './views.mjs';
 
@@ -113,6 +113,12 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
         return json(res, 200, await proevekonvertering(m[1], st, b));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/mappingkilde-opret$/.exec(p))) {
+        await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        return json(res, 200, await opretMappingKilde(m[1], st));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/(bilagsdiagnose|kladde-sammenligning)$/.exec(p))) {
         await laesJson(req);

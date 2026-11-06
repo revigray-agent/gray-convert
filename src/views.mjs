@@ -157,7 +157,8 @@ ${rodMangler ? '<div class="msg err">Klientdata-mappen er ikke angivet. Angiv de
 <div class="panel"><h2>Kontrol før import</h2>
 <p class="small">Sammenligner Uniconta-input med e-conomic: konti, momskoder, kassekladden '${esc(KLADDE)}' og regnskabsår. Læser kun – der skrives intet til e-conomic. Resultatet gemmes i work\\kontrol.</p>
 <table><tr><td style="width:160px">MappingKilde</td><td id="mkStatus">${kunde.kundemappe ? (kunde.mappingKilde ? '<span class="ok">Findes i aftalemappen</span>' : '<span class="warn">Ingen – kontrollen kører uden gemte mappings</span>') : '–'}</td></tr></table>
-<div class="row" style="margin-top:8px"><button id="kontrolKnap" ${kunde.kundemappe ? '' : 'disabled'}>Kør kontrol</button>${kunde.kundemappe && !kunde.mappingKilde ? '<button class="sec" id="mkKnap">Kopiér MappingKilde fra EconAgent</button>' : ''}</div>
+<div class="row" style="margin-top:8px"><button id="kontrolKnap" ${kunde.kundemappe ? '' : 'disabled'}>Kør kontrol</button><button class="sec" id="mkOpret" ${kunde.kundemappe ? '' : 'disabled'}>${kunde.mappingKilde ? 'Udfyld manglende i MappingKilde' : 'Opret MappingKilde fra Uniconta'}</button>${kunde.kundemappe && !kunde.mappingKilde ? '<button class="sec" id="mkKnap">Kopiér MappingKilde fra EconAgent</button>' : ''}</div>
+<p class="small"><b>Opret MappingKilde</b> udfylder arket med konti, momskoder, debitorer, kreditorer og betalingsbetingelser fra Uniconta-backuppen (EconAgents eget trin, via Excel – kan tage nogle minutter). Findes arket, udfyldes kun tomme felter; dine valg overskrives aldrig, og den tidligere fil gemmes som .previous. Intet sendes til e-conomic.</p>
 <div id="kontrolMsg"></div></div>
 <div class="panel"><h2>Prøvekonvertering</h2>
 <p class="small">Konverterer Uniconta-input med EconAgents motor – <b>uden at skrive noget</b>. Der sendes intet til e-conomic, og kundens MappingKilde og ImportHistorik bliver kun læst (motoren arbejder på kopier). Resultatet afstemmes mod kilden pr. e-conomic-konto og sammenlignes med ImportHistorik. Alt gemmes i work\\proevekonvertering.</p>
@@ -212,6 +213,19 @@ if (mkKnap) mkKnap.onclick = async (e) => {
   const m = document.getElementById('kontrolMsg'); e.target.disabled = true;
   try { const r = await api('/api/aftale/' + NR + '/mappingkilde', {}); document.getElementById('mkStatus').innerHTML = '<span class="ok">Kopieret fra EconAgent</span>'; besked(m, 'Kopieret: ' + esc(r.kilde) + ' → ' + esc(r.maal), 'ok'); e.target.remove(); }
   catch (err) { besked(m, esc(err.message), 'err'); e.target.disabled = false; }
+};
+document.getElementById('mkOpret').onclick = async (e) => {
+  const m = document.getElementById('kontrolMsg'); e.target.disabled = true; besked(m, 'Udfylder MappingKilde via Excel … (kan tage nogle minutter)');
+  try {
+    const r = await api('/api/aftale/' + NR + '/mappingkilde-opret', {});
+    if (!r.ok) besked(m, '<b>STOP:</b> ' + esc(r.fejl) + '<div class="small" style="margin-top:6px">Log: ' + esc(r.log) + '</div>', 'err');
+    else {
+      if (r.gemt) document.getElementById('mkStatus').innerHTML = '<span class="ok">Findes i aftalemappen</span>';
+      const antal = Object.entries(r.antal || {}).map(([k, n]) => esc(k) + ' ' + n).join(', ');
+      besked(m, (r.gemt ? (r.fandtesFoer ? 'MappingKilde er udfyldt og gemt' : 'MappingKilde er oprettet og gemt') + ': ' + esc(r.fil) : 'MappingKilde var allerede fuldt udfyldt – intet ændret.') + '<div class="small" style="margin-top:6px">Linjer fra Uniconta: ' + antal + (r.aendredeFaner && r.aendredeFaner.length ? ' · Udfyldte faner: ' + r.aendredeFaner.map(esc).join(', ') : '') + ' · ' + r.varighedSek + ' sek. · log: ' + esc(r.log) + '</div><div class="small">Momskoder og betalingsbetingelser skal stadig vælges i arket (EconAgents regel: aldrig gættet).</div>', 'ok');
+    }
+  } catch (err) { besked(m, esc(err.message), 'err'); }
+  e.target.disabled = false;
 };
 document.getElementById('kontrolKnap').onclick = async (e) => {
   const m = document.getElementById('kontrolMsg'); e.target.disabled = true; besked(m, 'Kontrollerer mod e-conomic …');

@@ -9,7 +9,11 @@
 //   <sandkasse>/AgentData/<aftale>/MappingKilde-<aftale>.xlsx og ImportHistorik-<aftale>.json (kopier)
 // Valg (aftale, periode, omfang, moms) gives som miljøvariabler, præcis som EconAgents menu gjorde.
 //
-// Kald: node proeve-worker.mjs <job.json>   job: { sandkasse, csvPath, backupZip }
+// Kald: node proeve-worker.mjs <job.json>   job: { sandkasse, csvPath, backupZip, tilstand: 'konverter' | 'mapping' }
+//  - konverter: prøvekonvertering (v0.4a)
+//  - mapping:   kun EconAgents udfyldning af MappingKilde fra Uniconta-stamdata (v0.4.1), samme trin som motoren
+//               selv kører først (reskontro-converter: loadUnicontaMasterdata -> resolveDefaultGroups -> seedAgreementMappingSource).
+// Excel-trinnet kører under vagten i excel-vagt.mjs (længere tidsgrænse, hængende Excel lukkes).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -18,6 +22,32 @@ const job = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const resultatFil = path.join(job.sandkasse, 'resultat.json');
 const digest = f => fs.existsSync(f) ? crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') : null;
 const oere = n => Math.round(Number(n) * 100);
+const { aktiverVagt } = await import('./excel-vagt.mjs');
+aktiverVagt({ tidsgraense: job.excelMinutter ? job.excelMinutter * 60000 : undefined, log: t => console.log(t) });
+
+if (job.tilstand === 'mapping') {
+  try {
+    const { agreementPaths } = await import('../econagent/Program/src/paths.mjs');
+    const { loadUnicontaMasterdata } = await import('../econagent/Program/src/uniconta-masterdata.mjs');
+    const { resolveDefaultGroups } = await import('../econagent/Program/src/reskontro-hf2.mjs');
+    const { seedAgreementMappingSource, loadAccountMappings } = await import('../econagent/Program/src/mapping-store.mjs');
+    const { readUnicontaCsv } = await import('../econagent/Program/UnicontaImport/uniconta-parser.mjs');
+    const root = job.sandkasse, aftale = process.env.ECONAGENT_AGREEMENT;
+    const p = agreementPaths(root, aftale);
+    if (path.resolve(p.installRoot) !== path.resolve(root)) throw new Error('STOP: Sandkassen blev ikke brugt som installationsrod.');
+    const foer = digest(p.mappingFile);
+    const workDir = path.join(p.workDir, 'mapping');
+    const data = resolveDefaultGroups(loadUnicontaMasterdata({ root, backupZip: job.backupZip, workDir, csvPath: job.csvPath }));
+    data.financeRows = readUnicontaCsv(job.csvPath).rows;
+    const r = seedAgreementMappingSource(root, aftale, { sourceMasterdata: data });
+    const m = loadAccountMappings(root, aftale); // dubletkontrol og læsning som motoren
+    fs.writeFileSync(resultatFil, JSON.stringify({ ok: true, tilstand: 'mapping', aftale, antal: r.counts, aendredeFaner: r.changedSheets, aendret: foer !== digest(p.mappingFile), fil: path.relative(root, p.mappingFile), konti: m.accounts.size }, null, 2), 'utf8');
+  } catch (e) {
+    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'mapping', fejl: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
+    process.exitCode = 1;
+  }
+  process.exit();
+}
 
 try {
   const { prepareReskontroConversion, writeReskontroOutputs } = await import('../econagent/Program/src/conversion-engine.mjs');

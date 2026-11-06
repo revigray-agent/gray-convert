@@ -11,8 +11,9 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { selectInputFiles } from '../econagent/Program/UnicontaImport/uniconta-parser.mjs';
 import { SCOPES } from '../econagent/Program/src/conversion-options.mjs';
-import { mappingFil } from './kontrol.mjs';
 import { historikFil } from './efterkontrol.mjs';
+import { publishFile } from '../econagent/Program/src/durable-store.mjs';
+import { mappingFil, laesMappinger } from './kontrol.mjs';
 
 const HER = path.dirname(fileURLToPath(import.meta.url));
 const ECONAGENT = path.resolve(HER, '..', 'econagent');
@@ -43,6 +44,65 @@ function koer(job, env, logFil) {
   });
 }
 
+// Sandkasse i EconAgents mappemodel med kopier af kundens MappingKilde og ImportHistorik (kun læsning af originalerne)
+function lavSandkasse(aftale, stier, art) {
+  const korsel = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const sandkasse = path.join(stier.work, art, korsel);
+  const agentData = path.join(sandkasse, 'AgentData', aftale);
+  fs.mkdirSync(agentData, { recursive: true });
+  fs.cpSync(path.join(ECONAGENT, 'EconStamdata'), path.join(sandkasse, 'EconStamdata'), { recursive: true });
+  fs.mkdirSync(path.join(sandkasse, 'UnicontaImport'), { recursive: true });
+  fs.copyFileSync(path.join(ECONAGENT, 'Program', 'UnicontaImport', 'Update-MappingWorkbook.ps1'), path.join(sandkasse, 'UnicontaImport', 'Update-MappingWorkbook.ps1'));
+  const originaler = { mapping: mappingFil(stier, aftale), historik: historikFil(stier, aftale) };
+  const foer = { mapping: digest(originaler.mapping), historik: digest(originaler.historik) };
+  if (foer.mapping) fs.copyFileSync(originaler.mapping, path.join(agentData, `MappingKilde-${aftale}.xlsx`));
+  if (foer.historik) fs.copyFileSync(originaler.historik, path.join(agentData, `ImportHistorik-${aftale}.json`));
+  return { korsel, sandkasse, agentData, originaler, foer };
+}
+const motorEnv = (aftale, ekstra = {}) => {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('ECONAGENT_')));
+  return Object.assign(env, { ECONAGENT_AGREEMENT: aftale, ECONAGENT_CURRENCY_MODE: 'dkk' }, ekstra);
+};
+
+// v0.4.1: Opret/udfyld kundens MappingKilde fra Uniconta-stamdata med EconAgents eget trin (seedAgreementMappingSource).
+// Kører i sandkasse; resultatet lægges først i kundens aftalemappe, når motoren har gemt og kontrolleret det.
+// Findes filen, udfyldes kun tomme felter (EconAgents regel), og den tidligere fil gemmes som .previous.
+// Der skrives intet til e-conomic.
+export async function opretMappingKilde(aftale, stier, { vaelgInput = selectInputFiles, excelMinutter = 15 } = {}) {
+  aftale = String(aftale);
+  if (igang.has(aftale)) throw new Error('Der kører allerede en kørsel for aftalen.');
+  igang.add(aftale);
+  const start = Date.now();
+  try {
+    const filer = vaelgInput(stier.input);
+    if (!filer.backupZipPath) throw new Error('STOP: Uniconta Totalbackup-ZIP mangler i input-mappen.');
+    const { korsel, sandkasse, agentData, originaler, foer } = lavSandkasse(aftale, stier, 'mappingkilde');
+    const jobFil = path.join(sandkasse, 'job.json');
+    fs.writeFileSync(jobFil, JSON.stringify({ tilstand: 'mapping', sandkasse, csvPath: filer.csvPath, backupZip: filer.backupZipPath, excelMinutter }, null, 2), 'utf8');
+    const logFil = path.join(sandkasse, 'koersel.log');
+    const kode = await koer(jobFil, motorEnv(aftale), logFil);
+    const resultatFil = path.join(sandkasse, 'resultat.json');
+    const r = fs.existsSync(resultatFil) ? JSON.parse(fs.readFileSync(resultatFil, 'utf8')) : { ok: false, fejl: `Motoren stoppede uden resultat (kode ${kode}). Se ${logFil}` };
+    const samlet = { ...r, korsel, mappe: sandkasse, log: logFil, fil: originaler.mapping, fandtesFoer: Boolean(foer.mapping), gemt: false, varighedSek: 0 };
+    if (r.ok && r.aendret) {
+      if (digest(originaler.mapping) !== foer.mapping) throw new Error('STOP: Kundens MappingKilde blev ændret under kørslen. Intet er overskrevet.');
+      const ny = path.join(agentData, `MappingKilde-${aftale}.xlsx`);
+      laesMappinger(ny); // samme dubletkontrol som Converts kontrol før kopiering
+      const tmp = `${originaler.mapping}.${crypto.randomUUID()}.tmp`;
+      fs.copyFileSync(ny, tmp);
+      try { publishFile(tmp, originaler.mapping, foer.mapping); }
+      finally { if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true }); }
+      if (digest(originaler.mapping) !== digest(ny)) throw new Error('STOP: MappingKilde kunne ikke verificeres efter gem.');
+      samlet.gemt = true;
+    }
+    samlet.varighedSek = Math.round((Date.now() - start) / 1000);
+    fs.writeFileSync(resultatFil, JSON.stringify(samlet, null, 2), 'utf8');
+    return samlet;
+  } finally {
+    igang.delete(aftale);
+  }
+}
+
 // stier: { aftaleMappe, input, work } fra kunde.stierForAftale()
 // vaelgInput kan erstattes i test (EconAgents testdata har ingen GLTransClient i Totalbackup'en).
 export async function proevekonvertering(aftale, stier, valg = {}, { vaelgInput = selectInputFiles } = {}) {
@@ -55,23 +115,10 @@ export async function proevekonvertering(aftale, stier, valg = {}, { vaelgInput 
     const filer = vaelgInput(stier.input);
     if (!filer.backupZipPath) throw new Error('STOP: Uniconta Totalbackup-ZIP mangler i input-mappen.');
 
-    const korsel = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const sandkasse = path.join(stier.work, 'proevekonvertering', korsel);
-    const agentData = path.join(sandkasse, 'AgentData', aftale);
-    fs.mkdirSync(agentData, { recursive: true });
-    fs.cpSync(path.join(ECONAGENT, 'EconStamdata'), path.join(sandkasse, 'EconStamdata'), { recursive: true });
-    fs.mkdirSync(path.join(sandkasse, 'UnicontaImport'), { recursive: true });
-    fs.copyFileSync(path.join(ECONAGENT, 'Program', 'UnicontaImport', 'Update-MappingWorkbook.ps1'), path.join(sandkasse, 'UnicontaImport', 'Update-MappingWorkbook.ps1'));
-
-    const originaler = { mapping: mappingFil(stier, aftale), historik: historikFil(stier, aftale) };
-    const foer = { mapping: digest(originaler.mapping), historik: digest(originaler.historik) };
-    if (foer.mapping) fs.copyFileSync(originaler.mapping, path.join(agentData, `MappingKilde-${aftale}.xlsx`));
-    if (foer.historik) fs.copyFileSync(originaler.historik, path.join(agentData, `ImportHistorik-${aftale}.json`));
-
+    const { korsel, sandkasse, originaler, foer } = lavSandkasse(aftale, stier, 'proevekonvertering');
     const jobFil = path.join(sandkasse, 'job.json');
-    fs.writeFileSync(jobFil, JSON.stringify({ sandkasse, csvPath: filer.csvPath, backupZip: filer.backupZipPath, historikKopieret: Boolean(foer.historik) }, null, 2), 'utf8');
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('ECONAGENT_')));
-    Object.assign(env, { ECONAGENT_AGREEMENT: aftale, ECONAGENT_DATE_FROM: v.fra, ECONAGENT_DATE_TO: v.til, ECONAGENT_IMPORT_SCOPE: v.omfang, ECONAGENT_VAT_MODE: v.moms, ECONAGENT_CURRENCY_MODE: 'dkk' });
+    fs.writeFileSync(jobFil, JSON.stringify({ tilstand: 'konverter', sandkasse, csvPath: filer.csvPath, backupZip: filer.backupZipPath, historikKopieret: Boolean(foer.historik) }, null, 2), 'utf8');
+    const env = motorEnv(aftale, { ECONAGENT_DATE_FROM: v.fra, ECONAGENT_DATE_TO: v.til, ECONAGENT_IMPORT_SCOPE: v.omfang, ECONAGENT_VAT_MODE: v.moms });
     const logFil = path.join(sandkasse, 'koersel.log');
     const kode = await koer(jobFil, env, logFil);
 

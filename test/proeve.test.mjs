@@ -83,3 +83,28 @@ test('kun én kørsel ad gangen pr. aftale', async () => {
   await assert.rejects(proevekonvertering(A, st, { omfang: 'finance' }, { vaelgInput }), /allerede/);
   await a;
 });
+
+test('Opret MappingKilde: fuldt udfyldt ark ændres ikke og gemmes ikke', async () => {
+  const { opretMappingKilde } = await import('../src/proeve.mjs');
+  const st = kunde('k5');
+  const mk = path.join(st.aftaleMappe, `MappingKilde-${A}.xlsx`), foer = sha(mk);
+  const r = await opretMappingKilde(A, st, { vaelgInput });
+  assert.equal(r.ok, true, r.fejl);
+  assert.equal(r.aendret, false);
+  assert.equal(r.gemt, false);
+  assert.ok(r.konti > 0);
+  assert.equal(sha(mk), foer);
+  assert.equal(fs.existsSync(`${mk}.previous`), false);
+});
+
+test('Opret MappingKilde uden ark: Excel-trinnet kræves; kunden får ingen halv fil', { skip: process.platform === 'win32' && 'kræver Excel – afprøves manuelt på 2471807' }, async () => {
+  const { opretMappingKilde } = await import('../src/proeve.mjs');
+  const st = kunde('k6');
+  const mk = path.join(st.aftaleMappe, `MappingKilde-${A}.xlsx`);
+  fs.rmSync(mk);
+  const r = await opretMappingKilde(A, st, { vaelgInput });
+  assert.equal(r.ok, false);
+  assert.match(r.fejl, /Excel på Windows/);
+  assert.equal(r.gemt, false);
+  assert.equal(fs.existsSync(mk), false);
+});
