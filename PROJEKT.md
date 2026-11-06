@@ -17,7 +17,9 @@ Gældende kilde til krav, beslutninger, status, kendte fejl og seneste fungerend
 
 **Observation (bilag, 6.11.2026):** Bilagsmotoren i EconAgent (`archive.mjs` `inspectInputs` og `source-csv.mjs`) kræver præcis én posterings-CSV i input, eksporteret fra Uniconta i Windows-1252. Den bruger **ikke** finansposterne fra Totalbackup. Ligger der en gammel CSV (fx kun 2025) i input, findes 2026-referencerne ikke. **Verificeret 6.11.2026:** EconAgent 2.6.8 [3] BILAG for 2465930 stopper med "Input skal have praecis 1 postering-CSV. Fandt 0". Det er årsagen til, at bilagene til 2026 ikke blev tilknyttet. Finansposterne fra Totalbackup er UTF-8 og kan ikke læses direkte af bilagsmotoren. Convert laver derfor en Windows-1252-kopi til diagnosen.
 
-**Afklaret 6.11.2026:** EconAgents efterkontrol (2.6.8, [5] → [1]) for 2465930 gav KLADDEKONTROL-SUCCES: de 290 linjer i kladden 'EconAgent' svarer til importplanen (heraf 172 linjer fra tidligere verificerede importer). Kladden beholdes. For Nevola 2026 mangler kun bilagene.
+**Afklaret 6.11.2026:** EconAgents efterkontrol (2.6.8, [5] → [1]) for 2465930 gav KLADDEKONTROL-SUCCES: de 290 linjer i kladden 'EconAgent' svarer til importplanen (heraf 172 linjer fra tidligere verificerede importer). Kladden beholdes.
+
+**Bilag til Nevola 2026 (6.11.2026, EconAgent 2.6.8 [3] BILAG med posterings-CSV fra Uniconta):** 38 UPLOAD OK, 70 uden for perioden (2025) og 34 filer uden mapping. Det er de samme 34, som Converts bilagsdiagnose viste. Heraf er ref. 132–164 dokumenter dateret juni–oktober 2026, altså efter sidste postering i Totalbackup (18.5.2026). De er formentlig endnu ikke bogført i Uniconta. Ref. 33 ("Samlet Betaling faktura") er ikke afklaret. Diagnosen i Convert og EconAgents bilagsmotor gav samme resultat.
 
 **Næste skridt:** Den rigtige efterkontrol i Convert (EconAgents konvertering + journal-verification). Den skal alligevel bruges til import i v0.4.
 
