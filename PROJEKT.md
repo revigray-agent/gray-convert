@@ -24,8 +24,6 @@ Gældende kilde til krav, beslutninger, status, kendte fejl og seneste fungerend
 
 **Næste skridt:** Afprøv efterkontrollen mod 2465930. Resultatet skal svare til EconAgents KLADDEKONTROL-SUCCES. Derefter v0.4: import til testaftale 2471807.
 
-**Bemærkning (ImportHistorik):** Convert arbejder på en kopi. Importerer EconAgent senere igen på samme aftale, er Convert's kopi forældet. Forslag: når Convert har overtaget en aftale, importeres der kun med Convert.
-
 **Kendt begrænsning:** Versionsmærker (tags) kan ikke lægges på GitHub fra Claudes miljø. Mærket `v0.1.0` mangler derfor på GitHub.
 
 ## 1. Grundlag
@@ -181,6 +179,7 @@ Den eneste skrivning via REST-API er altså bilag. Finansimporten sker i brugerf
 | B22 | Fejl i 2.6.8 | EconAgent rettes ikke, og der laves ingen 2.6.9. Fejlene kan ikke rettes enkelt: reskontrofejlen (HF2) kræver en afklaring af, om reglen eller testdataene er forkerte, og grenen `feature/full-reskontro-scope` indeholder allerede en anden, ikke-installeret "2.6.9". Convert overtager logikken med egne, opdaterede tests. HF2-reglen gennemgås, når reskontrodelen bygges. |
 | B23 | Kundenummer | Jesper skriver REVI-GRAY-kundenummeret første gang, en aftale åbnes. Convert gemmer det og viser straks den kundemappe i `O:\klientdata`, nummeret passer til. Ingen eller flere træf giver STOP. Senere forbedring: aflæs "Kundenr. hos REVI-GRAY" i Admin Central og advar ved uoverensstemmelse. |
 | B24 | Bilag i Convert | Bilagstilknytningen i Convert bruger finansposterne fra Totalbackup, ikke en separat posterings-CSV. Bilagsmotorens kobling (`buildAttachmentMap`) får en Windows-1252-kopi. Diagnosen har vist, at det virker (Nevola 2026: 38 af 38 referencer fundet). |
+| B25 | Overgang fra EconAgent | Jesper vil frigøres fra EconAgent og arbejde direkte i Convert. EconAgent havde kun 3 testkunder (2460110, 2465556, 2465930). For hver aftale kopieres MappingKilde og ImportHistorik én gang til Convert, og derefter importeres der kun med Convert. EconAgent bliver installeret som tilbagevej, indtil Convert kan importere og tilknytte bilag. Herefter tages der særskilt stilling til at fjerne EconAgent. |
 
 ## 10. Åbne spørgsmål
 Ingen.
