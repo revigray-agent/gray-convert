@@ -3,3 +3,5 @@
 * text=auto
 econagent/** -text
 test/fixtures/** -text
+*.png binary
+*.ico binary

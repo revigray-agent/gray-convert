@@ -63,6 +63,12 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
     const p = url.pathname;
     try {
       if (!lokal(req, port)) return svar(res, 403, 'text/plain; charset=utf-8', 'Kun adgang fra denne maskine.');
+      // Logo og ikon (samme filer som GRAY Rapport)
+      if (req.method === 'GET' && (p === '/static/logo.png' || p === '/static/ikon.ico')) {
+        const f = new URL(`../public/${p.endsWith('.ico') ? 'ikon.ico' : 'logo.png'}`, import.meta.url);
+        res.writeHead(200, { 'Content-Type': p.endsWith('.ico') ? 'image/x-icon' : 'image/png', 'Cache-Control': 'max-age=86400' });
+        return res.end(fs.readFileSync(f));
+      }
       if (req.method === 'GET' && p === '/') {
         return html(res, forside({ aftaler: E.kendteAftaler(), kundenr: K.alleKundenr(), aftaleStatus: K.alleStatus(), status: E.status(), indst: I.hent() }));
       }

@@ -57,42 +57,81 @@ function besked(el, tekst, slags){ el.innerHTML = tekst ? '<div class="msg ' + (
 
 export function layout(titel, indhold, script = '') {
   return `<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(titel)} – ${NAVN}</title><style>${CSS}</style></head><body>
+<title>${esc(titel)} – ${NAVN}</title><link rel="icon" href="/static/ikon.ico"><style>${CSS}</style></head><body>
 <header><b>${NAVN} <span class="ver">v${VERSION}</span></b><a href="/">Aftaler</a><span class="small" style="margin-left:auto;color:#fff;opacity:.75">Import kun efter din bekræftelse – der bogføres aldrig</span></header>
 <main>${indhold}</main><script>${KLIENT}${script}</script></body></html>`;
 }
 
 export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, status, indst }) {
+  // v0.6.1: samme opbygning som forsiden i GRAY Rapport – logo, søgning, sortering og popup-vinduer til adgang og indstillinger
   const stTekst = a => { const k = a?.kontrol; if (!k) return '<span class="small">ikke kontrolleret</span>'; const ikon = k.status === 'KLAR' ? '✅' : k.status === 'STOP' ? '❌' : '⚠️'; return ikon + ' ' + (k.status === 'KLAR' ? 'Klar' : k.status === 'STOP' ? `${k.fejl} skal rettes` : 'bør tjekkes') + ` <span class="small">(${esc(String(k.tid || '').slice(0, 10))})</span>`; };
-  const liste = aftaler.length
-    ? `<table><thead><tr><th>Aftalenr.</th><th>Firma</th><th>Kundenr.</th><th>Seneste kontrol</th><th></th></tr></thead><tbody>${aftaler.map(nr => `<tr><td>${esc(nr)}</td><td>${esc(aftaleStatus[nr]?.firmanavn || '')}</td><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">ikke angivet</span>'}</td><td>${stTekst(aftaleStatus[nr])}</td><td style="text-align:right"><a class="btn" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('')}</tbody></table>`
-    : '<p class="small">Ingen aftaler med token endnu. Hent adgangen fra EconAgent, eller åbn en aftale og hent token med agentbrugeren.</p>';
+  const rows = aftaler.map(nr => `<tr data-nr="${esc(nr)}"><td>${esc(nr)}</td><td>${esc(aftaleStatus[nr]?.firmanavn || '')}</td><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">–</span>'}</td><td data-v="${esc(aftaleStatus[nr]?.kontrol?.tid || '')}">${stTekst(aftaleStatus[nr])}</td><td style="text-align:right"><a class="btn" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('');
   const s = (b, ja, nej) => b ? `<span class="ok">${ja}</span>` : `<span class="err">${nej}</span>`;
-  return layout('Aftaler', `<h1>Aftaler</h1><p class="sub">Vælg en e-conomic-aftale. Convert kontrollerer aftalen og henter firmanavnet med agentens eksisterende adgang.</p>
-<div class="grid">
-<div class="panel"><h2>Vælg aftale</h2>
-<form class="row" id="valg" onsubmit="return false"><input type="text" id="nr" placeholder="Aftalenummer, fx 2471807" style="max-width:240px" autofocus inputmode="numeric"><button id="aabn">Åbn</button></form>
-<div id="valgMsg"></div><div style="margin-top:12px">${liste}</div></div>
-<div class="panel"><h2>Adgang til e-conomic</h2>
-<table><tr><td>App (EconAgent)</td><td>${s(status.harApp, 'AppSecretToken gemt', 'Mangler')}</td></tr>
+  const advarsler = [];
+  if (!status.harApp || !status.harAgent) advarsler.push(`<b>Adgangen til e-conomic er ikke sat op</b> (${!status.harApp ? 'AppSecretToken' : ''}${!status.harApp && !status.harAgent ? ' og ' : ''}${!status.harAgent ? 'agentens login' : ''} mangler). <button type="button" class="sec" data-dlg="dlgAdgang">Adgang til e-conomic</button>`);
+  if (!String(indst.klientdataRod || '').trim()) advarsler.push('<b>Klientdata-mappen er ikke angivet.</b> <button type="button" class="sec" data-dlg="dlgIndst">⚙ Programindstillinger</button>');
+  return layout('Aftaler', `<img src="/static/logo.png" alt="GRAY Finans" style="float:right;height:54px;margin:2px 0 6px 16px"><h1>Aftaler</h1><p class="sub">Søg på aftalenr., firma eller kundenr. – Enter åbner, når der kun er ét hit. Et nyt aftalenummer åbnes også med Enter. Klik på en overskrift for at sortere.</p>
+${advarsler.map(a => `<div class="pl gul" style="margin-bottom:10px">${a}</div>`).join('')}
+<div class="panel"><div class="row" style="margin-bottom:10px"><input type="text" id="sog" placeholder="Søg, eller skriv et aftalenummer …" autofocus style="max-width:340px"><span id="antal" class="small"></span>
+<span style="margin-left:auto" class="row"><button type="button" class="sec" data-dlg="dlgAdgang">Adgang til e-conomic</button><button type="button" class="sec" data-dlg="dlgIndst">⚙ Programindstillinger</button></span></div>
+<div id="sogMsg"></div>
+<table id="liste"><colgroup><col style="width:110px"><col><col style="width:100px"><col style="width:220px"><col style="width:90px"></colgroup>
+<thead><tr><th data-s="0" class="srt">Aftalenr.</th><th data-s="1" class="srt">Firma</th><th data-s="2" class="srt">Kundenr.</th><th data-s="3" class="srt">Seneste kontrol</th><th></th></tr></thead>
+<tbody>${rows || '<tr><td colspan="5" class="small">Ingen aftaler med token endnu. Åbn "Adgang til e-conomic" og hent adgangen fra EconAgent, eller skriv et aftalenummer i søgefeltet og hent token med agentbrugeren.</td></tr>'}</tbody></table></div>
+<dialog id="dlgAdgang" class="dlg"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Adgang til e-conomic</h2><button type="button" class="sec luk" title="Luk">✕</button></div>
+<table style="margin-top:8px"><tr><td style="width:170px">App (EconAgent)</td><td>${s(status.harApp, 'AppSecretToken gemt', 'Mangler')}</td></tr>
 <tr><td>Agentbruger</td><td>${s(status.harAgent, 'Login gemt', 'Mangler')}</td></tr>
 <tr><td>Aftaletokens</td><td>${aftaler.length}</td></tr></table>
-<p class="small" style="margin-top:12px">Engangskopi fra EconAgent: login, AppSecretToken og alle verificerede aftaletokens. Hvert token kontrolleres mod e-conomic, før det gemmes. EconAgent ændres ikke.</p>
+<p class="small" style="margin-top:12px">Engangskopi fra EconAgent: login, AppSecretToken og alle verificerede aftaletokens. Hvert token kontrolleres mod e-conomic, før det gemmes. EconAgent ændres ikke. Nye aftaler får token med knappen "Hent token" på aftalesiden.</p>
 <div class="row"><input type="text" id="eaMappe" value="${esc(indst.econagentMappe)}" placeholder="EconAgent-mappe, fx O:\\EconAgent" style="flex:1;min-width:220px"><button id="migrer">Hent adgang fra EconAgent</button></div>
-<div id="migMsg"></div></div>
-<div class="panel"><h2>Indstillinger</h2>
-<p class="small">Klientdata-mappen indeholder kundemapperne "&lt;kundenr&gt; &lt;navn&gt;". Convert lægger aftalens filer i &lt;kundemappe&gt;\GFinans\&lt;aftalenummer&gt;.</p>
+<div id="migMsg"></div></dialog>
+<dialog id="dlgIndst" class="dlg"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Programindstillinger <span class="small">gælder alle aftaler</span></h2><button type="button" class="sec luk" title="Luk">✕</button></div>
+<p class="small" style="margin-top:8px">Klientdata-mappen indeholder kundemapperne "&lt;kundenr&gt; &lt;navn&gt;". Convert lægger aftalens filer i &lt;kundemappe&gt;\GFinans\&lt;aftalenummer&gt;.</p>
 <div class="row"><input type="text" id="rod" value="${esc(indst.klientdataRod)}" placeholder="Klientdata-mappe, fx O:\\klientdata" style="flex:1;min-width:220px"><button id="gemRod">Gem</button></div>
-<div id="rodMsg"></div></div>
-</div>`, `
-document.getElementById('aabn').onclick = () => {
-  const nr = document.getElementById('nr').value.trim();
-  if (!/^[1-9]\\d{0,11}$/.test(nr)) return besked(document.getElementById('valgMsg'), 'Aftalenummeret skal være et positivt heltal uden foranstillede nuller.', 'err');
-  location.href = '/aftale/' + nr;
-};
+<div id="rodMsg"></div></dialog>
+<style>main{max-width:none}th.srt{cursor:pointer}th.asc::after{content:' ▲';font-size:9px}th.desc::after{content:' ▼';font-size:9px}
+.dlg{border:1px solid var(--line);border-radius:10px;padding:18px;background:var(--panel);color:var(--ink);width:min(620px,94vw);box-shadow:0 12px 40px rgba(0,0,0,.25)}.dlg::backdrop{background:rgba(0,0,0,.35)}</style>`, `
+// Popup-vinduer (lukkes med ✕, Esc eller klik udenfor)
+document.querySelectorAll('[data-dlg]').forEach(b => b.onclick = () => document.getElementById(b.dataset.dlg).showModal());
+document.querySelectorAll('dialog.dlg').forEach(dl => { dl.querySelector('.luk').onclick = () => dl.close(); dl.addEventListener('click', e => { if (e.target === dl) dl.close(); }); });
+// Søgning
+const tb = document.querySelector('#liste tbody'), sog = document.getElementById('sog');
+function filtrer() {
+  const q = sog.value.trim().toLowerCase().split(/\\s+/).filter(Boolean); let n = 0, sidst = null;
+  tb.querySelectorAll('tr[data-nr]').forEach(tr => { const ok = q.every(w => tr.textContent.toLowerCase().includes(w)); tr.style.display = ok ? '' : 'none'; if (ok) { n++; sidst = tr; } });
+  document.getElementById('antal').textContent = tb.querySelector('tr[data-nr]') ? n + ' aftale' + (n === 1 ? '' : 'r') : '';
+  return n === 1 ? sidst : null;
+}
+sog.addEventListener('input', () => { filtrer(); besked(document.getElementById('sogMsg'), ''); });
+sog.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const tr = filtrer(), v = sog.value.trim();
+  if (tr) { location.href = '/aftale/' + tr.dataset.nr; return; }
+  if (/^[1-9]\\d{3,11}$/.test(v)) { location.href = '/aftale/' + v; return; }
+  if (v) besked(document.getElementById('sogMsg'), 'Flere eller ingen hit. Skriv et helt aftalenummer for at åbne en ny aftale.', 'warn');
+});
+// Sortering (huskes i browseren)
+let S = {k: 0, r: 1}; try { S = JSON.parse(localStorage.getItem('gray-convert-sort')) || S; } catch (e) {}
+function sorter() {
+  const rk = [...tb.querySelectorAll('tr[data-nr]')];
+  const v = tr => { const td = tr.children[S.k]; return (td.dataset.v ?? td.textContent).trim(); };
+  rk.sort((a, b) => { const x = v(a), y = v(b), nx = Number(x), ny = Number(y); const c = (x !== '' && y !== '' && !isNaN(nx) && !isNaN(ny)) ? nx - ny : x.localeCompare(y, 'da', {numeric: true}); return c * S.r; }).forEach(tr => tb.appendChild(tr));
+  document.querySelectorAll('th.srt').forEach(th => { th.classList.remove('asc', 'desc'); if (Number(th.dataset.s) === S.k) th.classList.add(S.r > 0 ? 'asc' : 'desc'); });
+}
+document.querySelectorAll('th.srt').forEach(th => th.addEventListener('click', () => { const k = Number(th.dataset.s); S = S.k === k ? {k, r: -S.r} : {k, r: 1}; try { localStorage.setItem('gray-convert-sort', JSON.stringify(S)); } catch (e) {} sorter(); }));
+sorter(); filtrer();
+// Firmanavn hentes fra e-conomic (GET /self, kun læsning) for aftaler, hvor det ikke er kendt endnu
+(async () => {
+  for (const tr of tb.querySelectorAll('tr[data-nr]')) {
+    const td = tr.children[1]; if (td.textContent.trim()) continue;
+    td.innerHTML = '<span class="small">henter …</span>';
+    try { const r = await api('/api/aftale/' + tr.dataset.nr + '/kontroller', {}); td.textContent = r.firmanavn || ''; }
+    catch (e) { td.innerHTML = '<span class="small err">' + esc(e.message).slice(0, 80) + '</span>'; }
+  }
+})();
 document.getElementById('gemRod').onclick = async (e) => {
   const msg = document.getElementById('rodMsg'); e.target.disabled = true;
-  try { const r = await api('/api/indstillinger', {klientdataRod: document.getElementById('rod').value}); besked(msg, 'Gemt: ' + esc(r.klientdataRod || '(tom)'), 'ok'); }
+  try { const r = await api('/api/indstillinger', {klientdataRod: document.getElementById('rod').value}); besked(msg, 'Gemt: ' + esc(r.klientdataRod || '(tom)') + ' <a href="/">Opdatér siden</a>', 'ok'); }
   catch (err) { besked(msg, esc(err.message), 'err'); }
   e.target.disabled = false;
 };
