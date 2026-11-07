@@ -5,25 +5,26 @@ Krav, beslutninger og status står i `PROJEKT.md`.
 
 ## Hvad kan den? (v0.8.0)
 
-Aftalesiden er en guide i otte trin (forbindelse, kunde og input, konvertering, MappingKilde og momskoder, klar i e-conomic, prøvekonvertering, import, bilag). Periode og moms vælges én gang i trin 3. Trin 1–4 kontrolleres automatisk, og hver fejl vises med hvad du skal gøre og en knap til løsningen (fx Åbn mappe). Kunder, leverandører og betalingsbetingelser kontrolleres på knaptryk med EconAgents dashboard, som laver importfiler i `output\Stamdata til e-conomic`.
+**Forsiden** viser aftalerne med søgning og sortering. Knapperne "Adgang til e-conomic" og "⚙ Programindstillinger" åbner popup-vinduer.
 
+**Aftalesiden** er en guide i otte trin. Trin 1–5 kontrolleres automatisk, og hver fejl vises med hvad du skal gøre og en knap til løsningen (Åbn mappe, Kopiér sti, Vis i mappe):
 
-- Forside med valg af e-conomic-aftale.
-- Engangskopi af adgangen fra EconAgent: agentens login, AppSecretToken og alle verificerede aftaletokens. EconAgent ændres ikke.
-- Hent token med agentbrugeren (samme loginflow som EconAgent og GRAY Rapport).
-- Kontrol af aftalen mod e-conomic (`GET /self`) og visning af firmanavnet.
-- Kundenummer pr. aftale: indtastes første gang. Convert finder kundemappen `<klientdata>\<nr> <navn>` og opretter `GFinans\<aftale>\input`, `output` og `work`.
-- Læs Uniconta-input: Totalbackup-ZIP og ZIP med fysiske bilag fra `input`. Viser poster, periode, konti, debet/kredit og bilag. Bruger EconAgents egne moduler uændret (`econagent\Program`).
-- Kontrol før import: konti, momskoder, kassekladden 'EconAgent' og regnskabsår mod e-conomic med status KLAR / KONTROLLÉR / STOP. Bruger MappingKilde i aftalemappen (kan kopieres én gang fra EconAgent). Kun læsning.
-- Opret MappingKilde fra Uniconta-backuppen (EconAgents eget trin via Excel). Findes arket, udfyldes kun tomme felter.
-- Prøvekonvertering: konverterer input med EconAgents motor uden at skrive noget. Viser kladdelinjer pr. type, balance, afstemning mod kilden pr. e-conomic-konto og sammenligning med ImportHistorik. Motoren arbejder på kopier af MappingKilde og ImportHistorik i `work\proevekonvertering\<kørsel>`; kundens egne filer bliver kun læst.
-- Diagnose: efterkontrol af kladden mod ImportHistorik (som EconAgent), bilagsdiagnose pr. år og grov sammenligning af kladden med Uniconta. Kun læsning.
+1. **Forbindelse til e-conomic** – token og firmanavn (`GET /self`). "Hent token" med agentbrugeren, hvis det mangler.
+2. **Kunde og Uniconta-input** – kundenummer, kundemappe `<klientdata>\<nr> <navn>\GFinans\<aftale>`, Totalbackup og bilags-ZIP i `input`.
+3. **Konvertering** – periode (årsknapper, hele filen eller anden periode), netto/brutto og omfang vælges én gang og bruges hele vejen. Importeret = låst; ny periode = ny konvertering.
+4. **MappingKilde og momskoder** – opret/udfyld MappingKilde fra Uniconta (Excel), vælg momskoder (kræves ved brutto).
+5. **Klar i e-conomic?** – regnskabsår, konti, kassekladde og (på knaptryk) kunder, leverandører og betalingsbetingelser med EconAgents dashboard og importfiler i `output\Stamdata til e-conomic`.
+6. **Prøvekonvertering** – EconAgents motor uden skrivning, med afstemning pr. konto og sammenligning med ImportHistorik.
+7. **Import til kassekladde** – forbered, bekræft med aftalenummer, Edge importerer med profilen Agent, API-kontrol, ImportHistorik.
+8. **Bilag til kassekladden** – forbered, bekræft, bilag lægges på via Documents API, Bilagshistorik og rapport i `output\Bilag`.
 
-Convert skriver kun til e-conomic i trin 6 (import til kassekladden 'EconAgent' med profilen Agent) og trin 7 (bilag på kladdens bilag via Documents API), hver gang efter "Forbered" og din bekræftelse med aftalenummeret. Kladden bogføres aldrig. Desuden kan "Hent token" give appen EconAgent adgang til en aftale, ligesom EconAgent selv gør.
+Under **Værktøjer**: efterkontrol af kladden, bilagsdiagnose, grov sammenligning og engangskopi fra EconAgent.
+
+Convert skriver kun til e-conomic i trin 7 og 8, hver gang efter "Forbered" og din bekræftelse med aftalenummeret. Kladden bogføres aldrig. Desuden kan "Hent token" give appen EconAgent adgang til en aftale, ligesom EconAgent selv gør. EconAgents moduler bruges uændret (`econagent\Program`, se `econagent/KILDE.md`).
 
 ## Krav til maskinen
 
-- Windows med PowerShell 5.1 og Microsoft Edge.
+- Windows med PowerShell 5.1, Microsoft Edge og Excel.
 - Node.js 22.13 eller nyere (`node -v`).
 - Internetadgang første gang, hvor pakkerne installeres.
 
@@ -44,19 +45,11 @@ Convert kan kun åbnes fra den pc, den kører på. Luk CMD-vinduet for at stoppe
 
 En låsefil (`convert.laas`) sikrer, at Convert kun kører på én pc ad gangen. Efter et nedbrud frigives den af sig selv efter 3 minutter.
 
-## Første gang: hent adgangen fra EconAgent
+## Første gang
 
-1. På forsiden: skriv EconAgent-mappen (fx `O:\EconAgent`) og klik **Hent adgang fra EconAgent**.
-2. Convert læser EconAgents krypterede lager med EconAgents egne scripts og kontrollerer hvert aftaletoken mod e-conomic, før det gemmes.
-3. Åbn en aftale og klik **Kontrollér forbindelse og hent firmanavn**.
-
-Mangler en aftale et token, så åbn aftalen og klik **Hent token med agentbruger**. Edge åbnes på pc'en, og loginet kører som i EconAgent. Beder e-conomic om en bekræftelse, så gør det i Edge-vinduet.
-
-## Første gang: klientdata og kundenummer
-
-1. På forsiden under **Indstillinger**: angiv klientdata-mappen (fx `O:\klientdata`) og klik **Gem**.
-2. Åbn en aftale, skriv kundenummeret (fx `002`) og klik **Gem kundenummer**. Convert viser kundemappen, den har fundet.
-3. Læg Uniconta Totalbackup-ZIP og ZIP med fysiske bilag i aftalens `input`-mappe og klik **Læs Uniconta-input**.
+1. Klik **⚙ Programindstillinger** på forsiden, angiv klientdata-mappen (fx `O:\klientdata`) og klik **Gem**.
+2. Klik **Adgang til e-conomic**, skriv EconAgent-mappen (fx `O:\EconAgent`) og klik **Hent adgang fra EconAgent**. Hvert aftaletoken kontrolleres mod e-conomic, før det gemmes.
+3. Åbn en aftale (eller skriv et nyt aftalenummer i søgefeltet og tryk Enter), og følg trinene. Mangler et token, så klik **Hent token med agentbruger**; Edge åbnes og logger ind som i EconAgent.
 
 ## Sikkerhed
 

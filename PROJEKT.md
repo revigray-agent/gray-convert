@@ -33,7 +33,12 @@ Gældende kilde til krav, beslutninger, status, kendte fejl og seneste fungerend
 
 **Bilag til Nevola 2026 (6.11.2026, EconAgent 2.6.8 [3] BILAG med posterings-CSV fra Uniconta):** 38 UPLOAD OK, 70 uden for perioden (2025) og 34 filer uden mapping. Det er de samme 34, som Converts bilagsdiagnose viste. Heraf er ref. 132–164 dokumenter dateret juni–oktober 2026, altså efter sidste postering i Totalbackup (18.5.2026). De er formentlig endnu ikke bogført i Uniconta. Ref. 33 ("Samlet Betaling faktura") er ikke afklaret. Diagnosen i Convert og EconAgents bilagsmotor gav samme resultat.
 
-**Næste skridt:** Bilag til 2025 på 2471807 med v0.7.0 (forbered, læg på), derefter bogfører Jesper 2025, og 2026 importeres brutto (B28) med bilag. Åbent: afslutning af uafklarede importforsøg i Convert; flere kilder og C5 (B31). Derefter v0.4c: kladdeimport til testaftale 2471807 via UI med profilen Agent efter godkendelse, efterkontrol og registrering i ImportHistorik, i to kørsler efter B28. Så v0.5 bilag fra Totalbackup (B24) og oprydningsknappen (B27).
+**Næste skridt (7.11.2026):**
+1. Afprøv v0.6.1–v0.8.0 på Windows (forside, konverteringer, bilag).
+2. Bilag til 2025 på 2471807 (trin 8, konverteringen "2025 netto" fra ImportHistorik).
+3. Jesper bogfører 2025 i e-conomic.
+4. Ny konvertering "2026 brutto": momskoder (EUv, EUy, I25, U25) vælges i trin 4, regnskabsår 2026 skal findes, import (trin 7) og bilag (trin 8).
+5. Derefter (rækkefølge aftales): afslutning af uafklarede importforsøg, oprydningsknap (B27), flere kilder og C5 (B31).
 
 **Kendt (EconAgent 2.6.8):** EconAgents egne testdata stopper på HF2 ved fuld konvertering (`Kildekonto 6830 afviger fra samlekonto for Debitor 2`). Det er også tilfældet i EconAgent selv (se EconAgents VERSIONSLOG, test ikke godkendt). Converts test bruger derfor "Kun finans" til tal og fuld konvertering til at vise, at et STOP fra motoren vises korrekt. Fuld konvertering afprøves på Nevolas rigtige data.
 
@@ -202,8 +207,12 @@ Den eneste skrivning via REST-API er altså bilag. Finansimporten sker i brugerf
 | B32 | Konvertering vælges én gang | Periode, moms og omfang vælges i trin 3 og bruges hele vejen (prøve, import, bilag). En importeret konvertering er låst; en anden periode kræver en ny konvertering. Gemmes hos kunden (`Konverteringer-<aftale>.json`). Senere kan kilde og mål indgå (B31). |
 
 ## 10. Åbne spørgsmål
-Ingen.
+1. **Flere kilder og mål (B31):** Hvilke kildesystemer kommer først (fx Dinero, Billy, e-conomic, C5)? Hvilken C5-version (C5 2012/2014 eller Business Central), og hvordan importeres der i dag?
+2. **Uafklarede importforsøg:** Skal Convert kunne afslutte et "påbegyndt" importforsøg (som EconAgents efterkontrol med registrering), eller skal det ske manuelt?
+3. **Regnskabsår:** Har Nevola forskudt regnskabsår (1.5–30.4)? Påvirker hurtigknapperne i trin 3, som i dag er kalenderår.
 
 ## 11. Praktisk
-- Claude kan ikke få adgang til `F:\Convert` (appen afviser netværksdrev). Udvikling sker i GitHub, og koden hentes til `F:\Convert` med `git clone`/`git pull`.
-- Testaftale 2471807: EconAgent-appen får adgang til aftalen via "Hent token med agentbruger" i Convert.
+- Udvikling: Claude arbejder i en kopi af repoet i sit eget miljø og pusher til `main` på GitHub (`revigray-agent/gray-convert`). Jesper henter og afprøver med `Opdater Convert.cmd` i `F:\Convert` (stopper Convert, `git pull` kun fremad, `npm ci` ved behov, kører testene, ruller tilbage ved fejl, starter igen).
+- Claude kan ikke åbne `F:\Convert` eller `O:\` direkte. Filer fra Jespers pc kan overføres via upload eller en tilkoblet mappe.
+- Testaftaler: 2471807 (tomt testregnskab, kunde 002 Test, Nevolas input) til al skrivning. 2465930 (Nevola ApS, kunde 225) har rigtige data og bruges kun til læsning/sammenligning. 2460110 (kunde 349) og 2465556 (kunde 186) er EconAgents øvrige testkunder.
+- Overdragelse til nye chats: se projektdokumentet `OVERDRAGELSE-v0.8.0.md`.
