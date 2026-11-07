@@ -15,6 +15,7 @@ import { historikFil } from './efterkontrol.mjs';
 import { publishFile } from '../econagent/Program/src/durable-store.mjs';
 import { mappingFil, laesMappinger, IMPORT } from './kontrol.mjs';
 import { fortolkDato } from './dato.mjs';
+import { tilWindows1252 } from './diagnose.mjs';
 
 const HER = path.dirname(fileURLToPath(import.meta.url));
 const ECONAGENT = path.resolve(HER, '..', 'econagent');
@@ -53,7 +54,10 @@ function koer(job, env, logFil, { worker = WORKER, stdin = null, maksTid = MAKS_
 
 // Sandkasse i EconAgents mappemodel med kopier af kundens MappingKilde og ImportHistorik (kun læsning af originalerne)
 function lavSandkasse(aftale, stier, art) {
-  const korsel = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  // Kørselsnavn ud fra tidspunktet; to kørsler i samme sekund får hver sin mappe
+  const basis = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  let korsel = basis;
+  for (let i = 2; fs.existsSync(path.join(stier.work, art, korsel)) || fs.existsSync(path.join(stier.work, 'arkiv', `${art}-${korsel}`)); i++) korsel = `${basis}-${i}`;
   const sandkasse = path.join(stier.work, art, korsel);
   const agentData = path.join(sandkasse, 'AgentData', aftale);
   fs.mkdirSync(agentData, { recursive: true });
@@ -292,6 +296,130 @@ export function startImport(aftale, stier, valg, { plan, bekraeftelse }, hemmeli
 // Status til siden: om importen kører, de seneste loglinjer og resultatet
 export function importStatus(aftale) {
   const t = importer.get(String(aftale));
+  if (!t) return { ingen: true };
+  let linjer = [];
+  try { linjer = fs.readFileSync(t.log, 'utf8').split(/\r?\n/).filter(Boolean).slice(-25); } catch { /* ingen log endnu */ }
+  return { koerer: t.koerer, korsel: t.korsel, log: linjer, logFil: t.log, mappe: t.mappe, resultat: t.resultat, sek: Math.round((Date.now() - t.start) / 1000) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// v0.7.0: Bilag til kassekladden (src/bilag-worker.mjs, EconAgents bilagsmotor uændret). To faser som importen:
+//  forberedBilag: kontrolrapport – hvilke filer passer til kladdens bilag. Intet sendes.
+//  startBilag:    samme kørsel med bekræftelse; kun hvis listen over klare bilag er uændret. Kører i baggrunden.
+// Bilagshistorikken (motorens checkpoint, så samme fil aldrig sendes to gange) ligger hos kunden som Bilagshistorik-<aftale>.json
+// og lægges tilbage efter hver kørsel (også ved fejl), kontrolleret mod den version, der blev kopieret.
+// Rapporter: Bilagsrapport.xlsx og mapperne med bilag til manuel behandling/uden mapping i kundens output\Bilag.
+const BILAG_WORKER = path.join(HER, 'bilag-worker.mjs');
+export const BILAG_MAPPE = 'Bilag';
+const bilagKoersler = new Map();
+export const bilagshistorikFil = (stier, aftale) => path.join(stier.aftaleMappe, `Bilagshistorik-${aftale}.json`);
+const linkEllerKopi = (fra, til) => { try { fs.linkSync(fra, til); } catch { fs.copyFileSync(fra, til); } };
+
+function bilagJob(aftale, stier, v, { fase, plan = null, bekraeftelse = null, filer, ekstra }) {
+  const { korsel, sandkasse, agentData } = lavSandkasse(aftale, stier, 'bilag');
+  // Motorens konfiguration i sandkassen (som EconAgents config-mappe)
+  fs.mkdirSync(path.join(sandkasse, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(sandkasse, 'config', 'settings.json'), JSON.stringify({ ...ekstra.cfg, apiBaseUrl: ekstra.baseUrl, expectedAgreement: aftale }, null, 2));
+  fs.writeFileSync(path.join(sandkasse, 'config', 'import.json'), JSON.stringify({ targetJournalName: IMPORT.kladdenavn, importProfileName: 'Agent', expectedAgreement: aftale }, null, 2));
+  fs.writeFileSync(path.join(sandkasse, 'config', 'uniconta.json'), JSON.stringify({ bemaerkning: 'Læses af bilagsmotoren, men bruges ikke.' }));
+  // Input: Totalbackup, bilags-ZIP og finansposterne som Windows-1252 (bilagsmotorens CSV-læser)
+  const input = path.join(agentData, 'input');
+  fs.mkdirSync(input, { recursive: true });
+  linkEllerKopi(filer.backupZipPath, path.join(input, path.basename(filer.backupZipPath)));
+  linkEllerKopi(filer.zipPath, path.join(input, path.basename(filer.zipPath)));
+  fs.writeFileSync(path.join(input, 'Finansposter-fra-backup.csv'), tilWindows1252(fs.readFileSync(filer.csvPath, 'utf8').replace(/^﻿/, '')));
+  // Bilagshistorik (checkpoint)
+  const kundeHist = bilagshistorikFil(stier, aftale), histFoer = digest(kundeHist);
+  const sandHist = path.join(agentData, 'work', 'attachments', `attachment-state-${aftale}-v098.json`);
+  fs.mkdirSync(path.dirname(sandHist), { recursive: true });
+  if (histFoer) fs.copyFileSync(kundeHist, sandHist);
+  const jobFil = path.join(sandkasse, 'job.json');
+  fs.writeFileSync(jobFil, JSON.stringify({ fase, korsel, sandkasse, forventetPlan: plan, bekraeftelse }, null, 2), 'utf8');
+  const env = motorEnv(aftale, { ECONAGENT_DATE_FROM: v.fra, ECONAGENT_DATE_TO: v.til });
+  return { korsel, sandkasse, agentData, jobFil, env, logFil: path.join(sandkasse, 'koersel.log'), resultatFil: path.join(sandkasse, 'resultat.json'), kundeHist, histFoer, sandHist };
+}
+
+// Efter kørslen: bilagshistorik tilbage hos kunden og rapporter i output\Bilag
+function bilagEfter(j, stier, r) {
+  const ud = { historikGemt: false, filer: [] };
+  if (fs.existsSync(j.sandHist) && digest(j.sandHist) !== j.histFoer) {
+    if (digest(j.kundeHist) !== j.histFoer) throw new Error('STOP: Kundens Bilagshistorik er ændret af en anden kørsel. Den nye historik er bevaret i sandkassen: ' + j.sandHist);
+    const tmp = `${j.kundeHist}.${crypto.randomUUID()}.tmp`;
+    fs.copyFileSync(j.sandHist, tmp);
+    try { publishFile(tmp, j.kundeHist, j.histFoer); } finally { if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true }); }
+    if (digest(j.kundeHist) !== digest(j.sandHist)) throw new Error('STOP: Bilagshistorikken kunne ikke verificeres efter gem.');
+    ud.historikGemt = true;
+  }
+  if (!r?.rapportMappe) return ud;
+  const maal = path.join(stier.output, BILAG_MAPPE);
+  if (fs.existsSync(maal) && fs.readdirSync(maal).length) {
+    const arkiv = path.join(stier.work, 'arkiv', `bilag-${j.korsel}`);
+    fs.mkdirSync(path.dirname(arkiv), { recursive: true });
+    fs.renameSync(maal, arkiv);
+    ud.arkiveret = arkiv;
+  }
+  fs.mkdirSync(maal, { recursive: true });
+  const rapport = path.join(r.rapportMappe, 'attachment-report.xlsx');
+  if (fs.existsSync(rapport)) { fs.copyFileSync(rapport, path.join(maal, 'Bilagsrapport.xlsx')); ud.filer.push({ navn: 'Bilagsrapport.xlsx', sti: path.join(maal, 'Bilagsrapport.xlsx'), beskrivelse: 'status for hvert bilag' }); }
+  const csv = path.join(r.rapportMappe, 'attachment-report.csv');
+  if (fs.existsSync(csv)) { fs.copyFileSync(csv, path.join(maal, 'Bilagsrapport.csv')); ud.filer.push({ navn: 'Bilagsrapport.csv', sti: path.join(maal, 'Bilagsrapport.csv'), beskrivelse: 'samme som CSV' }); }
+  for (const [mappe, tekst] of [['Bilag-til-manuel-behandling', 'filer, du skal lægge på i hånden'], ['Bilag-uden-mapping', 'filer uden bilag i kladden']]) {
+    const kilde = path.join(j.agentData, 'output', mappe);
+    if (fs.existsSync(kilde) && fs.readdirSync(kilde).length) { fs.cpSync(kilde, path.join(maal, mappe), { recursive: true }); ud.filer.push({ navn: mappe, sti: path.join(maal, mappe), beskrivelse: `${fs.readdirSync(kilde).length} ${tekst}`, mappe: true }); }
+  }
+  ud.mappeOutput = maal;
+  return ud;
+}
+
+function bilagValg(valg) { const v = tjekValg({ ...valg, omfang: 'full', moms: 'net' }); return { fra: v.fra, til: v.til }; }
+function bilagFiler(stier, vaelgInput) {
+  const filer = vaelgInput(stier.input);
+  if (!filer.backupZipPath) throw new Error('STOP: Uniconta Totalbackup-ZIP mangler i input-mappen.');
+  if (!filer.zipPath) throw new Error('STOP: Der er ingen ZIP med fysiske bilag i input-mappen. Læg bilags-ZIP fra Uniconta i input-mappen.');
+  return filer;
+}
+
+export async function forberedBilag(aftale, stier, valg, hemmelig, ekstra, { vaelgInput = selectInputFiles } = {}) {
+  aftale = String(aftale);
+  const v = bilagValg(valg);
+  if (bilagKoersler.get(aftale)?.koerer) throw new Error('Der kører allerede en bilagskørsel for aftalen.');
+  startKoersel(aftale, 'en forberedelse af bilag');
+  try {
+    const filer = bilagFiler(stier, vaelgInput);
+    const j = bilagJob(aftale, stier, v, { fase: 'forbered', filer, ekstra });
+    const kode = await koer(j.jobFil, j.env, j.logFil, { worker: BILAG_WORKER, stdin: JSON.stringify({ app: hemmelig.app, grant: hemmelig.grant }) });
+    const r = fs.existsSync(j.resultatFil) ? JSON.parse(fs.readFileSync(j.resultatFil, 'utf8')) : { ok: false, fejl: `Kørslen stoppede uden resultat (kode ${kode}). Se ${j.logFil}` };
+    const efter = bilagEfter(j, stier, r);
+    return { ...r, ...efter, valg: v, korsel: j.korsel, mappe: j.sandkasse, log: j.logFil };
+  } finally { igang.delete(aftale); }
+}
+
+export function startBilag(aftale, stier, valg, { plan, bekraeftelse }, hemmelig, ekstra, { vaelgInput = selectInputFiles } = {}) {
+  aftale = String(aftale);
+  const v = bilagValg(valg);
+  if (!/^[0-9a-f]{64}$/.test(String(plan || ''))) throw new Error('Forbered bilagene først.');
+  if (String(bekraeftelse ?? '').trim() !== aftale) throw new Error(`Skriv aftalenummeret ${aftale} for at bekræfte.`);
+  if (bilagKoersler.get(aftale)?.koerer) throw new Error('Der kører allerede en bilagskørsel for aftalen.');
+  startKoersel(aftale, 'en upload af bilag');
+  let j;
+  try { j = bilagJob(aftale, stier, v, { fase: 'upload', plan, bekraeftelse: String(bekraeftelse).trim(), filer: bilagFiler(stier, vaelgInput), ekstra }); }
+  catch (e) { igang.delete(aftale); throw e; }
+  const tilstand = { koerer: true, korsel: j.korsel, log: j.logFil, mappe: j.sandkasse, resultat: null, start: Date.now() };
+  bilagKoersler.set(aftale, tilstand);
+  (async () => {
+    let r;
+    try {
+      const kode = await koer(j.jobFil, j.env, j.logFil, { worker: BILAG_WORKER, stdin: JSON.stringify(hemmelig), maksTid: 60 * 60 * 1000 });
+      r = fs.existsSync(j.resultatFil) ? JSON.parse(fs.readFileSync(j.resultatFil, 'utf8')) : { ok: false, fejl: `Kørslen stoppede uden resultat (kode ${kode}). Se loggen.` };
+    } catch (e) { r = { ok: false, fejl: e.message }; }
+    try { Object.assign(r, bilagEfter(j, stier, r)); } catch (e) { r = { ...r, ok: false, fejl: e.message }; }
+    tilstand.resultat = r; tilstand.koerer = false; igang.delete(aftale);
+  })();
+  return { startet: true, korsel: j.korsel };
+}
+
+export function bilagStatus(aftale) {
+  const t = bilagKoersler.get(String(aftale));
   if (!t) return { ingen: true };
   let linjer = [];
   try { linjer = fs.readFileSync(t.log, 'utf8').split(/\r?\n/).filter(Boolean).slice(-25); } catch { /* ingen log endnu */ }

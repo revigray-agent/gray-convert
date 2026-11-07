@@ -52,7 +52,7 @@ test('e-conomics momskoder til valglisten', () => {
 test('siderne kan fortolkes og indeholder guidens trin', () => {
   const h = aftaleSide({ nr: '2471807', status: { token: true, harApp: true, harAgent: true }, kunde: { kundenr: '002', kundemappe: 'x', aftaleMappe: 'y', input: 'z', mappingKilde: true }, indst: { klientdataRod: 'O:' } });
   new Function(h.split('<script>')[1].split('</script>')[0]);
-  for (const t of ['Forbindelse til e-conomic', 'Kunde og Uniconta-input', 'MappingKilde og momskoder', 'Klar i e-conomic?', 'Prøvekonvertering', 'Import til kassekladde', 'Værktøjer']) assert.ok(h.includes(t), t);
+  for (const t of ['Forbindelse til e-conomic', 'Kunde og Uniconta-input', 'MappingKilde og momskoder', 'Klar i e-conomic?', 'Prøvekonvertering', 'Import til kassekladde', 'Bilag til kassekladden', 'Værktøjer']) assert.ok(h.includes(t), t);
   const f = forside({ aftaler: ['2471807'], kundenr: { 2471807: '002' }, aftaleStatus: { 2471807: { firmanavn: 'TEST', kontrol: { status: 'STOP', fejl: 3, tid: '2026-11-06T14:00:00Z' } } }, status: {}, indst: {} });
   assert.ok(f.includes('3 skal rettes') && f.includes('TEST'));
 });

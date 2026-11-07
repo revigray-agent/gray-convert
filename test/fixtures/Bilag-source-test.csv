@@ -1,0 +1,3 @@
+﻿Bogføringsnummer;Serie;Dato;Bilag;Konto;Kontotype;Beløb;Beløb valuta;Tekst;Ref til fysisk bilag
+1;NR;10-01-25;777;1000;Drift;100,00;;Test;77
+1;NR;10-01-25;777;2000;Status;-100,00;;Test;77

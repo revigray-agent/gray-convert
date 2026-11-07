@@ -178,12 +178,17 @@ ${trin(6, 'Import til kassekladde', `<p class="small">Importerer til kassekladde
 <tr><td>Moms</td><td><select id="imMoms" style="max-width:320px"><option value="net">Netto</option><option value="gross">Brutto (momskoder i kladden)</option></select></td></tr></table>
 <div class="row" style="margin-top:8px"><button id="imForbered" disabled>Forbered import</button><span class="small">Skriver intet</span></div>
 <div id="imMsg"></div>`)}
+${trin(7, 'Bilag til kassekladden', `<p class="small">Lægger de fysiske bilag fra Uniconta på bilagene i kassekladden <b>'${esc(KLADDE)}'</b> via e-conomics Documents API – EconAgents bilagsmotor uændret. Gøres <b>før kladden bogføres</b>. Først forberedes (kontrolrapport, intet sendes); derefter bekræfter du med aftalenummeret. Samme fil sendes aldrig to gange (Bilagshistorik i aftalemappen).</p>
+<table><tr><td style="width:160px">Periode</td><td><div class="row"><input type="text" id="biFra" placeholder="fra, fx 010125" style="max-width:150px"><span class="small" id="biFraTekst"></span></div><div class="row" style="margin-top:4px"><input type="text" id="biTil" placeholder="til, fx 311225" style="max-width:150px"><span class="small" id="biTilTekst"></span></div><div class="small"><a href="#" id="biHent">Brug perioden fra importen</a></div></td></tr></table>
+<div class="row" style="margin-top:8px"><button id="biForbered" disabled>Forbered bilag</button><span class="small">Skriver intet</span></div>
+<div id="biMsg"></div>`)}
 </div>${vaerktoejer}`, `
 const NR = ${JSON.stringify(String(nr))};
 const START = ${JSON.stringify({ token: !!status.token, harApp: !!status.harApp, harAgent: !!status.harAgent, kundenr: kunde.kundenr || '', kundemappe: kunde.kundemappe || '', aftaleMappe: kunde.aftaleMappe || '', input: kunde.input || '', stier: { input: kunde.input || '', output: kunde.output || '', work: kunde.work || '', aftale: kunde.aftaleMappe || '', mappingkilde: kunde.mappingFil || '' }, kundeFejl: kunde.fejl || '', mappingKilde: !!kunde.mappingKilde, rodMangler })};
 ${GUIDE_SCRIPT}
 ${PROEVE_SCRIPT}
 ${IMPORT_SCRIPT}
+${BILAG_SCRIPT}
 ${DIAGNOSE_SCRIPT}`);
 }
 
@@ -446,6 +451,7 @@ async function koerAlt() {
     if (!(await trin2())) return;
     document.getElementById('pkKnap').disabled = false;
     document.getElementById('imForbered').disabled = false;
+    document.getElementById('biForbered').disabled = false;
     trin3fil();
     await trin4();
     if (!START.mappingKilde) saet(3, 'err', 'MappingKilde mangler');
@@ -571,6 +577,62 @@ function folgImport() {
   }, 2000);
 }
 api('/api/aftale/' + NR + '/import-status', {}).then(s => { if (s && !s.ingen) folgImport(); }).catch(() => {});
+`;
+
+// Trin 7: bilag til kassekladden (v0.7.0)
+const BILAG_SCRIPT = `
+saet(7, 'ny'); document.getElementById('t7s').innerHTML = '<span class="small">Efter import – før bogføring</span>';
+const tjekBiFra = datoFelt('biFra'), tjekBiTil = datoFelt('biTil');
+document.getElementById('biHent').onclick = e => { e.preventDefault(); document.getElementById('biFra').value = document.getElementById('imFra').value; document.getElementById('biTil').value = document.getElementById('imTil').value; tjekBiFra(); tjekBiTil(); };
+const BI_TEKST = {'KLAR': 'klar til at blive lagt på', 'UPLOAD OK': 'lagt på nu', 'ALLEREDE UPLOAD OK': 'lå der allerede', 'UDEN FOR PERIODE': 'uden for perioden', 'FIL UDEN MAPPING': 'fil i ZIP uden bilag i Uniconta-posterne', 'LOKALT KLAR': 'fundet lokalt'};
+const BI_OK = new Set(['KLAR', 'UPLOAD OK', 'ALLEREDE UPLOAD OK', 'UDEN FOR PERIODE', 'LOKALT KLAR']);
+function biResume(r) {
+  const st = r.status || {};
+  let h = '<table style="margin-top:6px">' + Object.entries(st).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<tr><td style="width:260px">' + (BI_OK.has(k) ? '' : '⚠️ ') + esc(k) + '</td><td><b>' + n + '</b> <span class="small">' + esc(BI_TEKST[k] || 'kræver kontrol – se Bilagsrapport') + '</span></td></tr>').join('') + '</table>';
+  const aaben = (r.linjer || []).filter(x => !BI_OK.has(x.status)).slice(0, 100);
+  if (aaben.length) h += '<details style="margin-top:6px"><summary>' + aaben.length + ' bilag kræver kontrol</summary><table style="margin-top:6px"><tr><th>År</th><th>Bilag</th><th>Ref</th><th>Fil</th><th>Status</th><th>Bemærkning</th></tr>' + aaben.map(x => '<tr><td>' + esc(x.aar) + '</td><td>' + esc(x.bilag) + '</td><td>' + esc(x.ref) + '</td><td>' + esc(x.fil) + '</td><td>' + esc(x.status) + '</td><td class="small">' + esc(x.bemaerkning) + '</td></tr>').join('') + '</table></details>';
+  if ((r.filer || []).length) h += '<div style="margin-top:8px"><b>Filer</b>' + r.filer.map(f => filLinje(f.navn, f.sti, f.beskrivelse)).join('') + '</div>';
+  return h;
+}
+document.getElementById('biForbered').onclick = async (e) => {
+  const m = document.getElementById('biMsg');
+  if (!tjekBiFra() || !tjekBiTil()) { besked(m, 'Ret datoen først.', 'err'); return; }
+  e.target.disabled = true; besked(m, '⏳ Forbereder bilag: pakker bilags-ZIP ud og matcher til kladden … (skriver intet)');
+  try {
+    const r = await api('/api/aftale/' + NR + '/bilag-forbered', {fra: document.getElementById('biFra').value, til: document.getElementById('biTil').value});
+    if (!r.ok) besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), 'Ret fejlen og forbered igen.', aabnKnap('sti', 'Åbn loggen', r.log)), '');
+    else if (!r.klar) besked(m, '<b>Ingen nye bilag at lægge på.</b>' + biResume(r), r.kode === 2 ? '' : 'ok');
+    else {
+      besked(m, '<div class="ok" style="font-size:16px">' + r.klar + ' BILAG ER KLAR</div>' + biResume(r) +
+        '<div class="pl gul" style="margin-top:10px"><div><span class="lbl">Bekræft</span><b>Skriv aftalenummer ' + esc(NR) + ' for at lægge ' + r.klar + ' bilag på kladden. Kladden bliver IKKE bogført.</b></div>' +
+        '<div class="row" style="margin-top:8px"><input type="text" id="biBekraeft" placeholder="aftalenummer" style="max-width:160px" autocomplete="off"><button id="biStart" disabled>Læg bilag på</button></div></div>', '');
+      const inp = document.getElementById('biBekraeft'), knap = document.getElementById('biStart');
+      inp.oninput = () => { knap.disabled = inp.value.trim() !== NR; };
+      knap.onclick = async (ev) => {
+        ev.stopPropagation(); knap.disabled = true; inp.disabled = true;
+        try { await api('/api/aftale/' + NR + '/bilag-start', {fra: r.valg.fra, til: r.valg.til, plan: r.plan, bekraeftelse: inp.value.trim()}); folgBilag(); }
+        catch (err) { besked(m, esc(err.message), 'err'); }
+      };
+    }
+  } catch (err) { besked(m, esc(err.message), 'err'); }
+  e.target.disabled = false;
+};
+function folgBilag() {
+  const m = document.getElementById('biMsg'); krop(7).style.display = '';
+  document.getElementById('biForbered').disabled = true;
+  const t = setInterval(async () => {
+    let s; try { s = await api('/api/aftale/' + NR + '/bilag-status', {}); } catch { return; }
+    if (s.ingen) { clearInterval(t); document.getElementById('biForbered').disabled = false; return; }
+    const logHtml = '<div class="log" style="max-height:220px;overflow:auto">' + esc(s.log.join('\\n')) + '</div>';
+    if (s.koerer) { besked(m, '⏳ Bilag lægges på (' + s.sek + ' sek.) …' + logHtml, ''); saet(7, 'vent', 'bilag lægges på'); return; }
+    clearInterval(t); document.getElementById('biForbered').disabled = false;
+    const r = s.resultat || {};
+    const aabne = Object.entries(r.status || {}).filter(([k]) => !BI_OK.has(k)).reduce((a, [, n]) => a + n, 0);
+    if (r.ok) { besked(m, '<div class="' + (aabne ? 'warn' : 'ok') + '" style="font-size:16px">' + (aabne ? '⚠️ BILAG LAGT PÅ – ' + aabne + ' KRÆVER KONTROL' : '✅ BILAG LAGT PÅ OG KONTROLLERET') + '</div>' + biResume(r) + '<p>Kladden er ikke bogført.</p>' + filLinje('Log', s.logFil, '') + logHtml, ''); saet(7, aabne ? 'warn' : 'ok', (r.status['UPLOAD OK'] || 0) + ' bilag lagt på'); }
+    else { besked(m, pl(esc(r.fejl || 'Ukendt fejl').replace(/\\n/g, '<br>'), 'Se loggen. Bilag, der nåede at blive lagt på, er registreret i Bilagshistorik og sendes ikke igen.', aabnKnap('sti', 'Åbn loggen', s.logFil)) + logHtml, ''); saet(7, 'err', 'stoppet'); }
+  }, 2000);
+}
+api('/api/aftale/' + NR + '/bilag-status', {}).then(s => { if (s && !s.ingen) folgBilag(); }).catch(() => {});
 `;
 
 const DIAGNOSE_SCRIPT = `

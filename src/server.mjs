@@ -13,7 +13,7 @@ import { kontrol, kopierMappingFraEconAgent, mappingFil, hentGyldigeMomskoder, h
 import { aabn } from './aaben.mjs';
 import { bilagsdiagnose, sammenlignKladde } from './diagnose.mjs';
 import { efterkontrol, kopierHistorikFraEconAgent, historikFil } from './efterkontrol.mjs';
-import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, senesteStamdata, forberedImport, startImport, importStatus } from './proeve.mjs';
+import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, senesteStamdata, forberedImport, startImport, importStatus, forberedBilag, startBilag, bilagStatus } from './proeve.mjs';
 import * as H from './hemmelig.mjs';
 import { NAVN, VERSION, laasFil, browserMappe } from './stier.mjs';
 import { forside, aftaleSide } from './views.mjs';
@@ -136,6 +136,17 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
         const valg = { fra: b.fra, til: b.til, omfang: b.omfang, moms: b.moms };
         if (m[2] === 'import-forbered') return json(res, 200, await forberedImport(m[1], st, valg, { app: c.app, grant: c.grant }, ekstra));
         return json(res, 202, startImport(m[1], st, valg, { plan: b.plan, bekraeftelse: b.bekraeftelse }, { app: c.app, grant: c.grant, agent: H.hent('agent') }, ekstra));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/(bilag-forbered|bilag-start|bilag-status)$/.exec(p))) {
+        const b = await laesJson(req);
+        if (m[2] === 'bilag-status') return json(res, 200, bilagStatus(m[1]));
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        const c = E.creds(m[1]);
+        const ekstra = { baseUrl: E.BASE(), cfg: E.CFG };
+        const valg = { fra: b.fra, til: b.til };
+        if (m[2] === 'bilag-forbered') return json(res, 200, await forberedBilag(m[1], st, valg, { app: c.app, grant: c.grant }, ekstra));
+        return json(res, 202, startBilag(m[1], st, valg, { plan: b.plan, bekraeftelse: b.bekraeftelse }, { app: c.app, grant: c.grant, agent: H.hent('agent') }, ekstra));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/stamdata$/.exec(p))) {
         await laesJson(req);

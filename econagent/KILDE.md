@@ -47,6 +47,12 @@ Opbygningen er den samme som i EconAgent: `Program` (koden) og `EconStamdata` (s
 | `1e6a8ff8ecf66111af0a4f3c5f2289f7f71818f4a88b1ab083a404b67701dcf4` | `src/journal-import-flow.mjs` |
 | `3f7de9938df705b9a5da2e634f0a0f67d3ab75fb33dd71bef6b983c046bacb81` | `core/economic-ui-import.mjs` |
 | `ca14c18fcfcf7545a639a1bea76e9b7f920ca312e83d326a99fa33491354b6d3` | `core/browser-auth.mjs` |
+| `ec552a1e5b3f5fa75431d22e9aa9bc7d7337d7356f5b2cc4b08192982edce191` | `core/bilag-v098/documents.mjs` |
+| `8904724a71fbfca5bf758c79d44e81217f28f93be6ff26955f58a475e1e8282b` | `core/bilag-v098/logic.mjs` |
+| `401655fff1505f6943c2b6151a8ac23239aec0506ada839cfe5c82a5e997e8d6` | `core/bilag-v098/planb.mjs` |
+| `ef49aa1003666b2cbec443b7d884cee3468afef5f7de3e5988972eef56c3169c` | `core/bilag-v098/readonly.mjs` |
+| `c63a331a4ad26a8e5c29dc0c19e449f36ff6236f88edf24917d4156ac9297edd` | `core/bilag-v098/runner.mjs` |
+| `fe6abbfd2769dcddd4090c8b6a6682f1ba63c57ef06a3b85ac0bfd1eb9ebdecd` | `core/bilag-v098/ui-target.mjs` |
 
 ## Standarder (EconStamdata)
 

@@ -3,7 +3,7 @@
 Konverteringsmotor i GRAY Finans (Uniconta → e-conomic). Afløser EconAgent, som kører videre, indtil Convert kan det samme.
 Krav, beslutninger og status står i `PROJEKT.md`.
 
-## Hvad kan den? (v0.6.1)
+## Hvad kan den? (v0.7.0)
 
 Aftalesiden er en guide i seks trin (forbindelse, kunde og input, MappingKilde og momskoder, klar i e-conomic, prøvekonvertering, import). Trin 1–4 kontrolleres automatisk, og hver fejl vises med hvad du skal gøre og en knap til løsningen (fx Åbn mappe). Kunder, leverandører og betalingsbetingelser kontrolleres på knaptryk med EconAgents dashboard, som laver importfiler i `output\Stamdata til e-conomic`.
 
@@ -19,7 +19,7 @@ Aftalesiden er en guide i seks trin (forbindelse, kunde og input, MappingKilde o
 - Prøvekonvertering: konverterer input med EconAgents motor uden at skrive noget. Viser kladdelinjer pr. type, balance, afstemning mod kilden pr. e-conomic-konto og sammenligning med ImportHistorik. Motoren arbejder på kopier af MappingKilde og ImportHistorik i `work\proevekonvertering\<kørsel>`; kundens egne filer bliver kun læst.
 - Diagnose: efterkontrol af kladden mod ImportHistorik (som EconAgent), bilagsdiagnose pr. år og grov sammenligning af kladden med Uniconta. Kun læsning.
 
-Convert skriver kun til e-conomic i trin 6 (import til kassekladden 'EconAgent' med profilen Agent), efter "Forbered import" og din bekræftelse med aftalenummeret. Kladden bogføres aldrig. Desuden kan "Hent token" give appen EconAgent adgang til en aftale, ligesom EconAgent selv gør.
+Convert skriver kun til e-conomic i trin 6 (import til kassekladden 'EconAgent' med profilen Agent) og trin 7 (bilag på kladdens bilag via Documents API), hver gang efter "Forbered" og din bekræftelse med aftalenummeret. Kladden bogføres aldrig. Desuden kan "Hent token" give appen EconAgent adgang til en aftale, ligesom EconAgent selv gør.
 
 ## Krav til maskinen
 
