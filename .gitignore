@@ -24,3 +24,4 @@ test/lokal/
 !econagent/EconStamdata/*.xlsx
 !econagent/EconStamdata/*.xls
 !test/fixtures/*
+logs/

@@ -22,6 +22,8 @@ const ECONAGENT = path.resolve(HER, '..', 'econagent');
 const WORKER = path.join(HER, 'proeve-worker.mjs');
 const MAKS_TID = 15 * 60 * 1000;
 const igang = new Map(); // aftale -> hvad der kører
+// v0.8.2: bruges af /api/stop – Convert må ikke stoppes midt i en kørsel
+export const igangNu = () => [...igang].map(([aftale, hvad]) => ({ aftale, hvad }));
 function startKoersel(aftale, hvad) {
   if (igang.has(aftale)) throw new Error(`Der kører allerede ${igang.get(aftale)} for aftalen. Vent, til den er færdig.`);
   igang.set(aftale, hvad);

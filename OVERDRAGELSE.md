@@ -58,7 +58,7 @@ Konverteringsmotor i GRAY Finans (søsterprogram til GRAY Rapport), lavet som lo
 
 ## 4. Brugerfladen
 
-**Forside:** aftaleliste med søgning (Enter åbner ved ét hit eller nyt aftalenummer) og sortering. Knapper: "Adgang til e-conomic" og "⚙ Programindstillinger" (popup-vinduer). Firmanavn hentes automatisk.
+**Forside:** aftaleliste (Kundenr., Aftalenr., Firma, Status) med søgning (Enter åbner ved ét hit eller nyt aftalenummer) og sortering. Knapper: "Adgang til e-conomic" og "⚙ Programindstillinger" (popup-vinduer). Firmanavn hentes automatisk.
 
 **Aftaleside = guide i 8 trin.** Hvert trin har ✅/⚠️/❌, og fejl vises som **Problem – Det skal du gøre – knap til løsningen** (Åbn mappe, Kopiér sti, Vis i mappe).
 1. Forbindelse til e-conomic
@@ -115,7 +115,7 @@ Programdata og standarder ligger i programmappen og i Git (B26).
 - **EconAgents hooks** bruges i stedet for kodeændringer: `historyOverride`, `exportWorkbook`, `confirmOverride`, `browserLauncher`, `runtime.credentials/confirm`.
 - Bilagsmotoren læser Windows-1252-CSV; finansposterne fra Totalbackup er UTF-8 → Convert laver en cp1252-kopi (B24).
 
-**Test:** `npm test` (= `node --test "test/**/*.test.mjs"`), 70 tests. Falsk e-conomic i testene (`test/hjaelp.mjs`), EconAgents anonymiserede fixtures i `test/fixtures`. Excel og Edge findes ikke på Linux; tests, der ville åbne Edge, springes over på Windows. UI afprøves med Playwright/Chromium mod falsk e-conomic.
+**Test:** `npm test` (= `node --test "test/**/*.test.mjs"`), 74 tests. Falsk e-conomic i testene (`test/hjaelp.mjs`), EconAgents anonymiserede fixtures i `test/fixtures`. Excel og Edge findes ikke på Linux; tests, der ville åbne Edge, springes over på Windows. UI afprøves med Playwright/Chromium mod falsk e-conomic.
 
 **Faldgruber, vi har mødt:**
 - Klient-JS i `views.mjs` ligger i template literals: skriv `\\n` for `\n` og `/\\n/g` for et regex – kontroller den genererede side (`new Function(script)` i test).

@@ -3,7 +3,7 @@
 Konverteringsmotor i GRAY Finans (Uniconta → e-conomic). Afløser EconAgent, som kører videre, indtil Convert kan det samme.
 Krav, beslutninger og status står i `PROJEKT.md`.
 
-## Hvad kan den? (v0.8.1)
+## Hvad kan den? (v0.8.2)
 
 **Forsiden** viser aftalerne med søgning og sortering. Kolonnen Status viser den aktive konvertering (prøvekørt, importeret, bilag) og under den seneste kontrol før import. Knapperne "Adgang til e-conomic" og "⚙ Programindstillinger" åbner popup-vinduer.
 
@@ -41,7 +41,7 @@ Senere opdateringer: dobbeltklik på `Opdater Convert.cmd`. Den stopper Convert,
 ## Start
 
 Dobbeltklik på `Start Convert.cmd`. Første gang installeres pakkerne (`npm ci`). Browseren åbner http://localhost:3071.
-Convert kan kun åbnes fra den pc, den kører på. Luk CMD-vinduet for at stoppe.
+Convert kører uden vindue og kan kun åbnes fra den pc, den kører på. Kører den allerede, åbnes kun browseren. Stop den under ⚙ Programindstillinger → "Stop Convert" (afvises, mens en kørsel er i gang). Kan den ikke starte, vises fejlen, og loggen ligger i `logs\convert.log`.
 
 En låsefil (`convert.laas`) sikrer, at Convert kun kører på én pc ad gangen. Efter et nedbrud frigives den af sig selv efter 3 minutter.
 

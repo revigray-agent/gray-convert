@@ -80,18 +80,18 @@ export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, konv = {}, s
     return `${linje1}<br><span class="small">kontrol: ${kontrolTekst(a)}</span>`;
   };
   const sortV = nr => konv[nr]?.tid || aftaleStatus[nr]?.kontrol?.tid || '';
-  const rows = aftaler.map(nr => `<tr data-nr="${esc(nr)}"><td>${esc(nr)}</td><td>${esc(aftaleStatus[nr]?.firmanavn || '')}</td><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">–</span>'}</td><td data-v="${esc(sortV(nr))}">${stTekst(nr)}</td><td style="text-align:right"><a class="btn" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('');
+  const rows = aftaler.map(nr => `<tr data-nr="${esc(nr)}"><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">–</span>'}</td><td>${esc(nr)}</td><td>${esc(aftaleStatus[nr]?.firmanavn || '')}</td><td data-v="${esc(sortV(nr))}">${stTekst(nr)}</td><td style="text-align:right"><a class="btn" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('');
   const s = (b, ja, nej) => b ? `<span class="ok">${ja}</span>` : `<span class="err">${nej}</span>`;
   const advarsler = [];
   if (!status.harApp || !status.harAgent) advarsler.push(`<b>Adgangen til e-conomic er ikke sat op</b> (${!status.harApp ? 'AppSecretToken' : ''}${!status.harApp && !status.harAgent ? ' og ' : ''}${!status.harAgent ? 'agentens login' : ''} mangler). <button type="button" class="sec" data-dlg="dlgAdgang">Adgang til e-conomic</button>`);
   if (!String(indst.klientdataRod || '').trim()) advarsler.push('<b>Klientdata-mappen er ikke angivet.</b> <button type="button" class="sec" data-dlg="dlgIndst">⚙ Programindstillinger</button>');
-  return layout('Aftaler', `<img src="/static/logo.png" alt="GRAY Finans" style="float:right;height:54px;margin:2px 0 6px 16px"><h1>Aftaler</h1><p class="sub">Søg på aftalenr., firma eller kundenr. – Enter åbner, når der kun er ét hit. Et nyt aftalenummer åbnes også med Enter. Klik på en overskrift for at sortere.</p>
+  return layout('Aftaler', `<img src="/static/logo.png" alt="GRAY Finans" style="float:right;height:54px;margin:2px 0 6px 16px"><h1>Aftaler</h1><p class="sub">Søg på kundenr., aftalenr. eller firma. – Enter åbner, når der kun er ét hit. Et nyt aftalenummer åbnes også med Enter. Klik på en overskrift for at sortere.</p>
 ${advarsler.map(a => `<div class="pl gul" style="margin-bottom:10px">${a}</div>`).join('')}
 <div class="panel"><div class="row" style="margin-bottom:10px"><input type="text" id="sog" placeholder="Søg, eller skriv et aftalenummer …" autofocus style="max-width:340px"><span id="antal" class="small"></span>
 <span style="margin-left:auto" class="row"><button type="button" class="sec" data-dlg="dlgAdgang">Adgang til e-conomic</button><button type="button" class="sec" data-dlg="dlgIndst">⚙ Programindstillinger</button></span></div>
 <div id="sogMsg"></div>
-<table id="liste"><colgroup><col style="width:110px"><col><col style="width:100px"><col style="width:460px"><col style="width:90px"></colgroup>
-<thead><tr><th data-s="0" class="srt">Aftalenr.</th><th data-s="1" class="srt">Firma</th><th data-s="2" class="srt">Kundenr.</th><th data-s="3" class="srt">Status</th><th></th></tr></thead>
+<table id="liste"><colgroup><col style="width:100px"><col style="width:110px"><col><col style="width:460px"><col style="width:90px"></colgroup>
+<thead><tr><th data-s="0" class="srt">Kundenr.</th><th data-s="1" class="srt">Aftalenr.</th><th data-s="2" class="srt">Firma</th><th data-s="3" class="srt">Status</th><th></th></tr></thead>
 <tbody>${rows || '<tr><td colspan="5" class="small">Ingen aftaler med token endnu. Åbn "Adgang til e-conomic" og hent adgangen fra EconAgent, eller skriv et aftalenummer i søgefeltet og hent token med agentbrugeren.</td></tr>'}</tbody></table></div>
 <dialog id="dlgAdgang" class="dlg"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Adgang til e-conomic</h2><button type="button" class="sec luk" title="Luk">✕</button></div>
 <table style="margin-top:8px"><tr><td style="width:170px">App (EconAgent)</td><td>${s(status.harApp, 'AppSecretToken gemt', 'Mangler')}</td></tr>
@@ -103,7 +103,11 @@ ${advarsler.map(a => `<div class="pl gul" style="margin-bottom:10px">${a}</div>`
 <dialog id="dlgIndst" class="dlg"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Programindstillinger <span class="small">gælder alle aftaler</span></h2><button type="button" class="sec luk" title="Luk">✕</button></div>
 <p class="small" style="margin-top:8px">Klientdata-mappen indeholder kundemapperne "&lt;kundenr&gt; &lt;navn&gt;". Convert lægger aftalens filer i &lt;kundemappe&gt;\\GFinans\\&lt;aftalenummer&gt;.</p>
 <div class="row"><input type="text" id="rod" value="${esc(indst.klientdataRod)}" placeholder="Klientdata-mappe, fx O:\\klientdata" style="flex:1;min-width:220px"><button id="gemRod">Gem</button></div>
-<div id="rodMsg"></div></dialog>
+<div id="rodMsg"></div>
+<h3 style="margin:18px 0 4px">Stop GRAY Convert</h3>
+<p class="small" style="margin:0 0 8px">Convert kører uden vindue. Stop den her, fx før du starter den på en anden pc. Start igen med "Start Convert.cmd". Stop afvises, mens en kørsel er i gang.</p>
+<div class="row"><button type="button" class="sec" id="stopConvert">Stop Convert</button></div>
+<div id="stopMsg"></div></dialog>
 <style>main{max-width:none}th.srt{cursor:pointer}th.asc::after{content:' ▲';font-size:9px}th.desc::after{content:' ▼';font-size:9px}
 .dlg{border:1px solid var(--line);border-radius:10px;padding:18px;background:var(--panel);color:var(--ink);width:min(620px,94vw);box-shadow:0 12px 40px rgba(0,0,0,.25)}.dlg::backdrop{background:rgba(0,0,0,.35)}</style>`, `
 // Popup-vinduer (lukkes med ✕, Esc eller klik udenfor)
@@ -126,24 +130,29 @@ sog.addEventListener('keydown', e => {
   if (v) besked(document.getElementById('sogMsg'), 'Flere eller ingen hit. Skriv et helt aftalenummer for at åbne en ny aftale.', 'warn');
 });
 // Sortering (huskes i browseren)
-let S = {k: 0, r: 1}; try { S = JSON.parse(localStorage.getItem('gray-convert-sort')) || S; } catch (e) {}
+let S = {k: 0, r: 1}; try { S = JSON.parse(localStorage.getItem('gray-convert-sort-v2')) || S; } catch (e) {}
 function sorter() {
   const rk = [...tb.querySelectorAll('tr[data-nr]')];
   const v = tr => { const td = tr.children[S.k]; return (td.dataset.v ?? td.textContent).trim(); };
   rk.sort((a, b) => { const x = v(a), y = v(b), nx = Number(x), ny = Number(y); const c = (x !== '' && y !== '' && !isNaN(nx) && !isNaN(ny)) ? nx - ny : x.localeCompare(y, 'da', {numeric: true}); return c * S.r; }).forEach(tr => tb.appendChild(tr));
   document.querySelectorAll('th.srt').forEach(th => { th.classList.remove('asc', 'desc'); if (Number(th.dataset.s) === S.k) th.classList.add(S.r > 0 ? 'asc' : 'desc'); });
 }
-document.querySelectorAll('th.srt').forEach(th => th.addEventListener('click', () => { const k = Number(th.dataset.s); S = S.k === k ? {k, r: -S.r} : {k, r: 1}; try { localStorage.setItem('gray-convert-sort', JSON.stringify(S)); } catch (e) {} sorter(); }));
+document.querySelectorAll('th.srt').forEach(th => th.addEventListener('click', () => { const k = Number(th.dataset.s); S = S.k === k ? {k, r: -S.r} : {k, r: 1}; try { localStorage.setItem('gray-convert-sort-v2', JSON.stringify(S)); } catch (e) {} sorter(); }));
 sorter(); filtrer();
 // Firmanavn hentes fra e-conomic (GET /self, kun læsning) for aftaler, hvor det ikke er kendt endnu
 (async () => {
   for (const tr of tb.querySelectorAll('tr[data-nr]')) {
-    const td = tr.children[1]; if (td.textContent.trim()) continue;
+    const td = tr.children[2]; if (td.textContent.trim()) continue;
     td.innerHTML = '<span class="small">henter …</span>';
     try { const r = await api('/api/aftale/' + tr.dataset.nr + '/kontroller', {}); td.textContent = r.firmanavn || ''; }
     catch (e) { td.innerHTML = '<span class="small err">' + esc(e.message).slice(0, 80) + '</span>'; }
   }
 })();
+document.getElementById('stopConvert').onclick = async (e) => {
+  const msg = document.getElementById('stopMsg'); e.target.disabled = true;
+  try { await api('/api/stop', {}); besked(msg, 'GRAY Convert er stoppet. Du kan lukke fanen. Start igen med "Start Convert.cmd".', 'ok'); document.body.style.opacity = '.85'; }
+  catch (err) { besked(msg, esc(err.message), 'err'); e.target.disabled = false; }
+};
 document.getElementById('gemRod').onclick = async (e) => {
   const msg = document.getElementById('rodMsg'); e.target.disabled = true;
   try { const r = await api('/api/indstillinger', {klientdataRod: document.getElementById('rod').value}); besked(msg, 'Gemt: ' + esc(r.klientdataRod || '(tom)') + ' <a href="/">Opdatér siden</a>', 'ok'); }

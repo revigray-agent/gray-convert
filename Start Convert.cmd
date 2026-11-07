@@ -9,6 +9,7 @@ if not exist "node_modules\playwright-core\package.json" (
   echo Installerer pakker foerste gang ...
   call npm ci --omit=dev || (echo FEJL: Pakkerne kunne ikke installeres. & pause & exit /b 1)
 )
+rem v0.8.2: Convert startes uden vindue (src\start.mjs). Log: logs\convert.log. Stop under Programindstillinger.
+node src\start.mjs
+if errorlevel 1 (echo. & pause & exit /b 1)
 start "" "http://localhost:3071"
-node src\server.mjs
-if errorlevel 1 pause

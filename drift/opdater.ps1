@@ -18,7 +18,11 @@ function Lytter { try { return Get-NetTCPConnection -LocalPort $Port -State List
 function Stop-Convert {
   if (-not (Lytter)) { return }
   Skriv "Stopper GRAY Convert ..."
-  try { Invoke-WebRequest -Uri "http://localhost:$Port/api/stop" -Method Post -UseBasicParsing -TimeoutSec 5 | Out-Null } catch { }
+  # v0.8.2: Convert afviser stop (409), mens en koersel er i gang. Saa stoppes opdateringen, og processen draebes ikke.
+  $Optaget = $null
+  try { Invoke-WebRequest -Uri "http://127.0.0.1:$Port/api/stop" -Method Post -UseBasicParsing -TimeoutSec 5 | Out-Null }
+  catch { $r = $_.Exception.Response; if ($r -and [int]$r.StatusCode -eq 409) { $Optaget = 'Convert er i gang med en koersel (fx import eller bilag).' } }
+  if ($Optaget) { Stop-Med "$Optaget Vent, til den er faerdig, og koer opdateringen igen. Intet er aendret." }
   for ($i = 0; $i -lt 20 -and (Lytter); $i++) { Start-Sleep -Milliseconds 500 }
   $l = Lytter
   if ($l) {

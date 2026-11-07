@@ -13,7 +13,7 @@ import { kontrol, kopierMappingFraEconAgent, mappingFil, hentGyldigeMomskoder, h
 import { aabn } from './aaben.mjs';
 import { bilagsdiagnose, sammenlignKladde } from './diagnose.mjs';
 import { efterkontrol, kopierHistorikFraEconAgent, historikFil } from './efterkontrol.mjs';
-import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, senesteStamdata, forberedImport, startImport, importStatus, forberedBilag, startBilag, bilagStatus } from './proeve.mjs';
+import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, senesteStamdata, forberedImport, startImport, importStatus, forberedBilag, startBilag, bilagStatus, igangNu } from './proeve.mjs';
 import * as H from './hemmelig.mjs';
 import { hentKonverteringer, gemKonvertering, vaelgKonvertering, aktivKonvertering, valgFor, registrer, oversigtKonvertering } from './konvertering.mjs';
 import { NAVN, VERSION, laasFil, browserMappe } from './stier.mjs';
@@ -58,7 +58,7 @@ function kundeInfo(nr) {
   catch (e) { return { kundenr, fejl: e.message }; }
 }
 
-export function lavServer({ port, stop = () => process.exit(0) }) {
+export function lavServer({ port, stop = () => process.exit(0), igang = igangNu }) {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
@@ -81,8 +81,11 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
       if (req.method === 'GET' && (m = /^\/aftale\/([1-9]\d{0,11})$/.exec(p))) {
         return html(res, aftaleSide({ nr: m[1], status: E.status(m[1]), kunde: kundeInfo(m[1]), indst: I.hent() }));
       }
-      // Bruges af "Opdater Convert.cmd" til at stoppe programmet pænt (kun fra denne maskine, se lokal())
+      // Bruges af "Stop Convert" i Programindstillinger og "Opdater Convert.cmd" (kun fra denne maskine, se lokal()).
+      // v0.8.2: afvises med 409, mens en kørsel (prøve, MappingKilde, stamdata, import, bilag) er i gang.
       if (req.method === 'POST' && p === '/api/stop') {
+        const g = igang();
+        if (g.length) return json(res, 409, { fejl: `Convert kan ikke stoppes nu: der kører ${g.map(x => `${x.hvad} for ${x.aftale}`).join(', ')}. Vent, til den er færdig.`, igang: g });
         json(res, 200, { stopper: true });
         setTimeout(stop, 200);
         return;
@@ -232,7 +235,7 @@ async function main() {
   try { L.tag(laasFil()); } catch (e) { console.error(e.message); process.exit(2); }
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
   lavServer({ port }).listen(port, '127.0.0.1', () => {
-    console.log(`${NAVN} v${VERSION} kører på http://localhost:${port} (kun denne maskine). Luk vinduet for at stoppe.`);
+    console.log(`${new Date().toLocaleString('da-DK')} ${NAVN} v${VERSION} kører på http://localhost:${port} (kun denne maskine). Stop under ⚙ Programindstillinger.`);
   });
 }
 
