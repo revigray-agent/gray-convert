@@ -15,6 +15,7 @@ import { bilagsdiagnose, sammenlignKladde } from './diagnose.mjs';
 import { efterkontrol, kopierHistorikFraEconAgent, historikFil } from './efterkontrol.mjs';
 import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, senesteStamdata, forberedImport, startImport, importStatus, forberedBilag, startBilag, bilagStatus } from './proeve.mjs';
 import * as H from './hemmelig.mjs';
+import { hentKonverteringer, gemKonvertering, vaelgKonvertering, aktivKonvertering, valgFor, registrer } from './konvertering.mjs';
 import { NAVN, VERSION, laasFil, browserMappe } from './stier.mjs';
 import { forside, aftaleSide } from './views.mjs';
 
@@ -124,7 +125,10 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
         const b = await laesJson(req);
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
-        return json(res, 200, await proevekonvertering(m[1], st, b));
+        const k = aktivKonvertering(st, m[1], b.id);
+        const r = await proevekonvertering(m[1], st, valgFor(k));
+        try { registrer(st, m[1], k.id, 'proeve', { ok: Boolean(r.ok && r.afstemning?.ok), linjer: r.resultat?.linjer ?? null, korsel: r.korsel }); } catch {}
+        return json(res, 200, { ...r, konvertering: k.navn });
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/(import-forbered|import-start|import-status)$/.exec(p))) {
         const b = await laesJson(req);
@@ -133,9 +137,18 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
         const c = E.creds(m[1]);
         const ekstra = { baseUrl: E.BASE(), cfg: E.CFG, browserMappe: browserMappe() };
-        const valg = { fra: b.fra, til: b.til, omfang: b.omfang, moms: b.moms };
-        if (m[2] === 'import-forbered') return json(res, 200, await forberedImport(m[1], st, valg, { app: c.app, grant: c.grant }, ekstra));
-        return json(res, 202, startImport(m[1], st, valg, { plan: b.plan, bekraeftelse: b.bekraeftelse }, { app: c.app, grant: c.grant, agent: H.hent('agent') }, ekstra));
+        const k = aktivKonvertering(st, m[1], b.id), valg = valgFor(k);
+        if (m[2] === 'import-forbered') return json(res, 200, { ...(await forberedImport(m[1], st, valg, { app: c.app, grant: c.grant }, ekstra)), konvertering: k.navn });
+        return json(res, 202, startImport(m[1], st, valg, { plan: b.plan, bekraeftelse: b.bekraeftelse }, { app: c.app, grant: c.grant, agent: H.hent('agent') }, ekstra,
+          { efter: r => { if (r?.ok && r.importeret) registrer(st, m[1], k.id, 'import', { linjer: r.resume?.linjer, korsel: r.korsel || null }); } }));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/konverteringer$/.exec(p))) {
+        const b = await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        if (b.handling === 'gem') return json(res, 200, gemKonvertering(st, m[1], b));
+        if (b.handling === 'vaelg') return json(res, 200, vaelgKonvertering(st, m[1], b.id));
+        return json(res, 200, hentKonverteringer(st, m[1]));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/(bilag-forbered|bilag-start|bilag-status)$/.exec(p))) {
         const b = await laesJson(req);
@@ -144,9 +157,10 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
         const c = E.creds(m[1]);
         const ekstra = { baseUrl: E.BASE(), cfg: E.CFG };
-        const valg = { fra: b.fra, til: b.til };
-        if (m[2] === 'bilag-forbered') return json(res, 200, await forberedBilag(m[1], st, valg, { app: c.app, grant: c.grant }, ekstra));
-        return json(res, 202, startBilag(m[1], st, valg, { plan: b.plan, bekraeftelse: b.bekraeftelse }, { app: c.app, grant: c.grant, agent: H.hent('agent') }, ekstra));
+        const k = aktivKonvertering(st, m[1], b.id), valg = { fra: k.fra, til: k.til };
+        if (m[2] === 'bilag-forbered') return json(res, 200, { ...(await forberedBilag(m[1], st, valg, { app: c.app, grant: c.grant }, ekstra)), konvertering: k.navn });
+        return json(res, 202, startBilag(m[1], st, valg, { plan: b.plan, bekraeftelse: b.bekraeftelse }, { app: c.app, grant: c.grant, agent: H.hent('agent') }, ekstra,
+          { efter: r => { if (r?.ok) registrer(st, m[1], k.id, 'bilag', { lagtPaa: r.status?.['UPLOAD OK'] || 0, allerede: r.status?.['ALLEREDE UPLOAD OK'] || 0, kontrol: Object.entries(r.status || {}).filter(([s]) => !['UPLOAD OK', 'ALLEREDE UPLOAD OK', 'UDEN FOR PERIODE', 'KLAR'].includes(s)).reduce((a, [, n]) => a + n, 0) }); } }));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/stamdata$/.exec(p))) {
         await laesJson(req);

@@ -3,9 +3,9 @@
 Konverteringsmotor i GRAY Finans (Uniconta → e-conomic). Afløser EconAgent, som kører videre, indtil Convert kan det samme.
 Krav, beslutninger og status står i `PROJEKT.md`.
 
-## Hvad kan den? (v0.7.0)
+## Hvad kan den? (v0.8.0)
 
-Aftalesiden er en guide i seks trin (forbindelse, kunde og input, MappingKilde og momskoder, klar i e-conomic, prøvekonvertering, import). Trin 1–4 kontrolleres automatisk, og hver fejl vises med hvad du skal gøre og en knap til løsningen (fx Åbn mappe). Kunder, leverandører og betalingsbetingelser kontrolleres på knaptryk med EconAgents dashboard, som laver importfiler i `output\Stamdata til e-conomic`.
+Aftalesiden er en guide i otte trin (forbindelse, kunde og input, konvertering, MappingKilde og momskoder, klar i e-conomic, prøvekonvertering, import, bilag). Periode og moms vælges én gang i trin 3. Trin 1–4 kontrolleres automatisk, og hver fejl vises med hvad du skal gøre og en knap til løsningen (fx Åbn mappe). Kunder, leverandører og betalingsbetingelser kontrolleres på knaptryk med EconAgents dashboard, som laver importfiler i `output\Stamdata til e-conomic`.
 
 
 - Forside med valg af e-conomic-aftale.

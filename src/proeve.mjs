@@ -269,7 +269,7 @@ export async function forberedImport(aftale, stier, valg, hemmelig, ekstra, { va
   } finally { igang.delete(aftale); }
 }
 
-export function startImport(aftale, stier, valg, { plan, bekraeftelse }, hemmelig, ekstra, { vaelgInput = selectInputFiles } = {}) {
+export function startImport(aftale, stier, valg, { plan, bekraeftelse }, hemmelig, ekstra, { vaelgInput = selectInputFiles, efter = null } = {}) {
   aftale = String(aftale);
   const v = tjekValg(valg);
   if (!/^[0-9a-f]{64}$/.test(String(plan || ''))) throw new Error('Forbered importen først.');
@@ -288,7 +288,10 @@ export function startImport(aftale, stier, valg, { plan, bekraeftelse }, hemmeli
       const kode = await koer(j.jobFil, j.env, j.logFil, { worker: IMPORT_WORKER, stdin: JSON.stringify(hemmelig), maksTid: 45 * 60 * 1000 });
       tilstand.resultat = fs.existsSync(j.resultatFil) ? JSON.parse(fs.readFileSync(j.resultatFil, 'utf8')) : { ok: false, fejl: `Importen stoppede uden resultat (kode ${kode}). Se loggen.` };
     } catch (e) { tilstand.resultat = { ok: false, fejl: e.message }; }
-    finally { tilstand.koerer = false; igang.delete(aftale); }
+    finally {
+      if (efter) { try { efter(tilstand.resultat); } catch (e) { tilstand.resultat.efterFejl = e.message; } }
+      tilstand.koerer = false; igang.delete(aftale);
+    }
   })();
   return { startet: true, korsel: j.korsel };
 }
@@ -394,7 +397,7 @@ export async function forberedBilag(aftale, stier, valg, hemmelig, ekstra, { vae
   } finally { igang.delete(aftale); }
 }
 
-export function startBilag(aftale, stier, valg, { plan, bekraeftelse }, hemmelig, ekstra, { vaelgInput = selectInputFiles } = {}) {
+export function startBilag(aftale, stier, valg, { plan, bekraeftelse }, hemmelig, ekstra, { vaelgInput = selectInputFiles, efter = null } = {}) {
   aftale = String(aftale);
   const v = bilagValg(valg);
   if (!/^[0-9a-f]{64}$/.test(String(plan || ''))) throw new Error('Forbered bilagene først.');
@@ -413,6 +416,7 @@ export function startBilag(aftale, stier, valg, { plan, bekraeftelse }, hemmelig
       r = fs.existsSync(j.resultatFil) ? JSON.parse(fs.readFileSync(j.resultatFil, 'utf8')) : { ok: false, fejl: `Kørslen stoppede uden resultat (kode ${kode}). Se loggen.` };
     } catch (e) { r = { ok: false, fejl: e.message }; }
     try { Object.assign(r, bilagEfter(j, stier, r)); } catch (e) { r = { ...r, ok: false, fejl: e.message }; }
+    if (efter) { try { efter(r); } catch (e) { r.efterFejl = e.message; } }
     tilstand.resultat = r; tilstand.koerer = false; igang.delete(aftale);
   })();
   return { startet: true, korsel: j.korsel };

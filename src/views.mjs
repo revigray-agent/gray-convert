@@ -38,6 +38,7 @@ button.sec,.btn.sec{background:transparent;color:var(--accent);border:1px solid 
 @media (prefers-color-scheme:dark){.pl{background:#3a1f1d;color:#ffd9d4;border-color:#6b3a35}.pl .lbl{color:#ff8a80}}
 .punkt{padding:8px 0;border-bottom:1px solid var(--line)}.punkt:last-of-type{border-bottom:0}.pTekst{margin:4px 0 0 26px}
 .punkt.s-graa{opacity:.7}
+.kv{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:6px 0}button.periode.valgt{background:var(--accent);color:#fff;border-color:var(--accent)}
 .pl.gul{border-color:#f0d58a;background:#fff8e1;color:#5a4300}.pl.gul .lbl{color:#8a6100}
 @media (prefers-color-scheme:dark){.pl.gul{background:#3a3220;color:#ffe9b0;border-color:#6b5a30}.pl.gul .lbl{color:#ffcc80}}
 details summary{cursor:pointer}
@@ -152,11 +153,9 @@ document.getElementById('migrer').onclick = async (e) => {
 
 export function aftaleSide({ nr, status, kunde = { kundenr: null }, indst = {} }) {
   const rodMangler = !String(indst.klientdataRod || '').trim();
-  const trin = (n, titel, krop = '') => `<div class="trin" id="t${n}"><div class="trinHoved" data-trin="${n}"><span class="nr">${n}</span><b>${titel}</b><span class="st" id="t${n}s"><span class="small">venter …</span></span></div><div class="trinKrop" id="t${n}k">${krop}</div></div>`;
+  const trin = (n, titel, krop = '', vis = n) => `<div class="trin" id="t${n}"><div class="trinHoved" data-trin="${n}"><span class="nr">${vis}</span><b>${titel}</b><span class="st" id="t${n}s"><span class="small">venter …</span></span></div><div class="trinKrop" id="t${n}k">${krop}</div></div>`;
   const proeve = `<p class="small">Konverterer Uniconta-input med EconAgents motor – <b>uden at skrive noget</b>. Intet sendes til e-conomic; kundens MappingKilde og ImportHistorik bliver kun læst. Resultatet afstemmes mod kilden pr. e-conomic-konto og sammenlignes med ImportHistorik.</p>
-<table><tr><td style="width:160px">Periode</td><td><div class="row"><input type="text" id="pkFra" placeholder="fra, fx 010125" style="max-width:150px"><span class="small" id="pkFraTekst"></span></div><div class="row" style="margin-top:4px"><input type="text" id="pkTil" placeholder="til, fx 311225" style="max-width:150px"><span class="small" id="pkTilTekst"></span></div><div class="small">Fx 010125, 1/1-25 eller 01-01-2025. Tom = første/sidste dato.</div></td></tr>
-<tr><td>Omfang</td><td><select id="pkOmfang" style="max-width:320px">${Object.entries(OMFANG).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></td></tr>
-<tr><td>Moms</td><td><select id="pkMoms" style="max-width:320px"><option value="net">Netto (som EconAgents standard)</option><option value="gross">Brutto (momskoder i kladden)</option></select></td></tr></table>
+<div class="kvlinje"><span class="small">Konvertering vælges i trin 3.</span></div>
 <div class="row" style="margin-top:8px"><button id="pkKnap" disabled>Kør prøvekonvertering</button></div>
 <div id="pkMsg"></div>`;
   const vaerktoejer = `<details class="panel" style="margin-top:16px"><summary><b>Værktøjer</b> <span class="small">– efterkontrol, bilagsdiagnose, sammenligning og kopi fra EconAgent</span></summary>
@@ -169,19 +168,18 @@ export function aftaleSide({ nr, status, kunde = { kundenr: null }, indst = {} }
 <div class="guide">
 ${trin(1, 'Forbindelse til e-conomic')}
 ${trin(2, 'Kunde og Uniconta-input')}
-${trin(3, 'MappingKilde og momskoder')}
-${trin(4, 'Klar i e-conomic?')}
-${trin(5, 'Prøvekonvertering (skriver intet)', proeve)}
+${trin('k', 'Konvertering: periode og moms', '', 3)}
+${trin(3, 'MappingKilde og momskoder', '', 4)}
+${trin(4, 'Klar i e-conomic?', '', 5)}
+${trin(5, 'Prøvekonvertering (skriver intet)', proeve, 6)}
 ${trin(6, 'Import til kassekladde', `<p class="small">Importerer til kassekladden <b>'${esc(KLADDE)}'</b> med importprofilen Agent – præcis som EconAgent. <b>Kladden bogføres aldrig.</b> Først forberedes importen (alle kontroller, intet skrives). Derefter bekræfter du med aftalenummeret, Edge åbner og importerer, og alle linjer kontrolleres via API, før ImportHistorik opdateres.</p>
-<table><tr><td style="width:160px">Periode</td><td><div class="row"><input type="text" id="imFra" placeholder="fra, fx 010125" style="max-width:150px"><span class="small" id="imFraTekst"></span></div><div class="row" style="margin-top:4px"><input type="text" id="imTil" placeholder="til, fx 311225" style="max-width:150px"><span class="small" id="imTilTekst"></span></div><div class="small"><a href="#" id="imHent">Brug valgene fra prøvekonverteringen</a></div></td></tr>
-<tr><td>Omfang</td><td><select id="imOmfang" style="max-width:320px">${Object.entries(OMFANG).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('')}</select></td></tr>
-<tr><td>Moms</td><td><select id="imMoms" style="max-width:320px"><option value="net">Netto</option><option value="gross">Brutto (momskoder i kladden)</option></select></td></tr></table>
+<div class="kvlinje"><span class="small">Konvertering vælges i trin 3.</span></div>
 <div class="row" style="margin-top:8px"><button id="imForbered" disabled>Forbered import</button><span class="small">Skriver intet</span></div>
-<div id="imMsg"></div>`)}
+<div id="imMsg"></div>`, 7)}
 ${trin(7, 'Bilag til kassekladden', `<p class="small">Lægger de fysiske bilag fra Uniconta på bilagene i kassekladden <b>'${esc(KLADDE)}'</b> via e-conomics Documents API – EconAgents bilagsmotor uændret. Gøres <b>før kladden bogføres</b>. Først forberedes (kontrolrapport, intet sendes); derefter bekræfter du med aftalenummeret. Samme fil sendes aldrig to gange (Bilagshistorik i aftalemappen).</p>
-<table><tr><td style="width:160px">Periode</td><td><div class="row"><input type="text" id="biFra" placeholder="fra, fx 010125" style="max-width:150px"><span class="small" id="biFraTekst"></span></div><div class="row" style="margin-top:4px"><input type="text" id="biTil" placeholder="til, fx 311225" style="max-width:150px"><span class="small" id="biTilTekst"></span></div><div class="small"><a href="#" id="biHent">Brug perioden fra importen</a></div></td></tr></table>
+<div class="kvlinje"><span class="small">Konvertering vælges i trin 3.</span></div>
 <div class="row" style="margin-top:8px"><button id="biForbered" disabled>Forbered bilag</button><span class="small">Skriver intet</span></div>
-<div id="biMsg"></div>`)}
+<div id="biMsg"></div>`, 8)}
 </div>${vaerktoejer}`, `
 const NR = ${JSON.stringify(String(nr))};
 const START = ${JSON.stringify({ token: !!status.token, harApp: !!status.harApp, harAgent: !!status.harAgent, kundenr: kunde.kundenr || '', kundemappe: kunde.kundemappe || '', aftaleMappe: kunde.aftaleMappe || '', input: kunde.input || '', stier: { input: kunde.input || '', output: kunde.output || '', work: kunde.work || '', aftale: kunde.aftaleMappe || '', mappingkilde: kunde.mappingFil || '' }, kundeFejl: kunde.fejl || '', mappingKilde: !!kunde.mappingKilde, rodMangler })};
@@ -206,6 +204,8 @@ function saet(n, st, kort) {
   krop(n).style.display = (st === 'ok' || st === 'graa') && n !== 5 ? 'none' : '';
 }
 document.querySelectorAll('.trinHoved').forEach(h => h.onclick = () => { const k = krop(h.dataset.trin); k.style.display = k.style.display === 'none' ? '' : 'none'; });
+// Link til et trin (fx "skift i trin 3") folder trinnet ud
+document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#t"]'); if (!a) return; const k = document.getElementById(a.getAttribute('href').slice(1) + 'k'); if (k) k.style.display = ''; });
 // Problem / Hvad du skal gøre / knapper
 function pl(problem, hvad, knapper, gul) {
   return '<div class="pl' + (gul ? ' gul' : '') + '"><div><span class="lbl">' + (gul ? 'Bemærk' : 'Problem') + '</span>' + problem + '</div>' + (hvad ? '<div><span class="lbl">Det skal du gøre</span><b>' + hvad + '</b></div>' : '') + (knapper ? '<div class="row" style="margin-top:8px">' + knapper + '</div>' : '') + '</div>';
@@ -283,7 +283,7 @@ async function trin2() {
       '<tr><td>Finansposter</td><td>' + f.poster + ' poster · ' + esc(f.fra || '?') + ' til ' + esc(f.til || '?') + (aar ? ' <span class="small">(' + aar + ')</span>' : '') + '</td></tr>' +
       '<tr><td>Debet / kredit</td><td>' + kr(f.debet) + ' / ' + kr(f.kredit) + (Math.abs(f.difference) < 0.005 ? ' <span class="ok">balancerer</span>' : ' <span class="err">difference ' + kr(f.difference) + '</span>') + '</td></tr>' +
       '<tr><td>Fysiske bilag</td><td>' + (r.bilag ? esc(r.bilag.fil) + (r.bilag.antal !== null ? ': ' + r.bilag.antal + ' filer' : '') : '<span class="warn">Ingen bilags-ZIP i input</span>') + '</td></tr></table>';
-    if (!r.bilag) h += pl('Der er ingen ZIP med fysiske bilag i input-mappen.', 'Læg bilags-ZIP fra Uniconta i input-mappen, hvis bilagene skal med (bruges først ved bilag i v0.5). Konvertering kan køre uden.', '', true);
+    if (!r.bilag) h += pl('Der er ingen ZIP med fysiske bilag i input-mappen.', 'Læg bilags-ZIP fra Uniconta i input-mappen, hvis bilagene skal med (trin 8). Konvertering og import kan køre uden.', '', true);
     if (fejl) h += pl('Uniconta-posterne balancerer ikke' + (f.ugyldigeDatoer ? ' eller har ' + f.ugyldigeDatoer + ' ugyldige datoer' : '') + '.', 'Tag en ny Totalbackup fra Uniconta og læg den i input-mappen.', aabnKnap('input', 'Åbn input-mappen'));
     h += '<div class="row" style="margin-top:8px">' + aabnKnap('input', 'Åbn input-mappen') + aabnKnap('aftale', 'Åbn aftalemappen') + '<button class="sec" id="skiftKunde">Skift kundenummer</button></div><div id="kundeSkift" style="display:none;margin-top:8px">' + kundeForm + '</div>';
     krop(2).innerHTML = h;
@@ -331,11 +331,13 @@ function trin3moms(r) {
   const brugt = r.moms.filter(v => v.linjer > 0 || v.nyeKonti > 0);
   if (!brugt.length) { el.innerHTML = '<span class="small">Ingen momskoder på posterne.</span>'; saet(3, 'ok', 'ingen momskoder'); return; }
   const koder = r.economicMomskoder || [];
-  const mangler = brugt.filter(v => v.linjer > 0 ? v.brutto !== 'ok' : !v.ok);
+  const aktivK = (KONV.konverteringer || []).find(x => x.id === KONV.aktiv), brutto = aktivK?.moms === 'gross';
+  // Netto: momskoder på posterne er ikke et krav – kun på konti, der skal oprettes. Brutto: alle momskoder på posterne skal være valgt.
+  const mangler = brugt.filter(v => v.linjer > 0 && brutto ? v.brutto !== 'ok' : v.nyeKonti > 0 ? !v.ok : false);
   const valgListe = v => { const forslag = v.bruttoMapping || (koder.some(k => k.kode === v.uniconta) ? v.uniconta : ''); return '<select data-moms="' + esc(v.uniconta) + '"><option value="">– vælg –</option>' + koder.map(k => '<option value="' + esc(k.kode) + '"' + (k.kode === forslag ? ' selected' : '') + '>' + esc(k.kode) + (k.navn ? ' – ' + esc(k.navn) : '') + '</option>').join('') + '</select>'; };
-  let h = '<b>Momskoder</b> <span class="small">– bruges ved <b>brutto</b> (import med momskoder) og til konti, der skal oprettes. Ren netto-import kan køre uden.</span>';
+  let h = '<b>Momskoder</b> <span class="small">– ' + (brutto ? 'konverteringen er <b>brutto</b>, så alle momskoder på posterne skal være valgt.' : 'konverteringen er <b>netto</b>, så momskoderne er kun nødvendige for konti, der skal oprettes. Du kan vælge dem nu til en senere brutto-konvertering.') + '</span>';
   h += '<table style="margin-top:6px"><tr><th>Uniconta</th><th>Poster</th><th>Gemt i MappingKilde</th><th>e-conomic-momskode</th></tr>' + brugt.map(v => '<tr><td><b>' + esc(v.uniconta) + '</b></td><td>' + v.linjer + (v.nyeKonti ? ' <span class="small">+ ' + v.nyeKonti + ' konto(er), der skal oprettes</span>' : '') + '</td><td>' + (v.brutto === 'ok' || (!v.linjer && v.ok) ? '<span class="ok">' + esc(v.bruttoMapping) + '</span>' : v.brutto === 'ugyldig' ? '<span class="err">' + esc(v.bruttoMapping) + ' findes ikke</span>' : '<span class="warn">ikke valgt</span>') + '</td><td>' + valgListe(v) + '</td></tr>').join('') + '</table>';
-  if (mangler.length) h += pl(mangler.length + ' momskode(r) er ikke valgt: ' + mangler.map(v => esc(v.uniconta)).join(', ') + '.', 'Vælg e-conomic-momskoden for hver linje og tryk "Gem momskoder". Forslaget er samme kode, hvis den findes i e-conomic – kontrollér det.', '<button id="gemMoms">Gem momskoder i MappingKilde</button>', !mangler.some(v => v.nyeKonti > 0 && !v.ok));
+  if (mangler.length) h += pl(mangler.length + ' momskode(r) er ikke valgt: ' + mangler.map(v => esc(v.uniconta)).join(', ') + '.', 'Vælg e-conomic-momskoden for hver linje og tryk "Gem momskoder". Forslaget er samme kode, hvis den findes i e-conomic – kontrollér det.', '<button id="gemMoms">Gem momskoder i MappingKilde</button>', !brutto && !mangler.some(v => v.nyeKonti > 0 && !v.ok));
   else h += '<div class="row" style="margin-top:8px"><button class="sec" id="gemMoms">Gem ændrede momskoder</button></div>';
   h += '<div id="momsMsg"></div>';
   el.innerHTML = h;
@@ -349,7 +351,7 @@ function trin3moms(r) {
       koerAlt();
     } catch (err) { besked(m, esc(err.message), 'err'); k.disabled = false; }
   };
-  saet(3, mangler.length ? 'warn' : 'ok', mangler.length ? 'momskoder mangler til brutto' : 'momskoder valgt');
+  saet(3, mangler.length ? (brutto ? 'err' : 'warn') : 'ok', mangler.length ? 'momskoder mangler' + (brutto ? ' (brutto)' : '') : brutto ? 'momskoder valgt' : 'netto – momskoder ikke nødvendige');
 }
 
 // 4. Klar i e-conomic
@@ -371,7 +373,7 @@ async function trin4() {
     } else punkt('ok', 'Konti', 'Alle ' + r.kilde.kontiValgt + ' konti (heraf ' + r.kilde.kontiMedBevaegelse + ' med bevægelser) findes i e-conomic.');
     // Momskoder på nye konti (altid nødvendigt)
     const momsStop = r.fund.filter(f => f.omraade === 'Moms' && f.niveau === 'STOP');
-    if (momsStop.length) punkt('err', 'Momskoder på konti, der skal oprettes', pl(momsStop.map(f => esc(f.tekst)).join(' '), 'Vælg momskoden i trin 3 eller opret den i e-conomic.'));
+    if (momsStop.length) punkt('err', 'Momskoder på konti, der skal oprettes', pl(momsStop.map(f => esc(f.tekst)).join(' '), 'Vælg momskoden i trin 4 eller opret den i e-conomic.'));
     // Kassekladde
     const k = r.kladde;
     if (k.antal !== 1) punkt('err', 'Kassekladde', pl('Kassekladden \\'' + esc(k.navn) + '\\' findes ' + k.antal + ' gange i e-conomic (skal findes præcis én gang).', k.antal === 0 ? 'Opret en kassekladde med navnet \\'' + esc(k.navn) + '\\' i e-conomic.' : 'Omdøb, så kun én kladde hedder \\'' + esc(k.navn) + '\\'.'));
@@ -441,24 +443,102 @@ function bindStam() {
   };
 }
 
+// Trin 3: konvertering – periode, moms og omfang vælges én gang og bruges af prøvekonvertering, import og bilag (v0.8.0)
+let KONV = { konverteringer: [], aktiv: null };
+const OMFANG_TEKST = ${JSON.stringify(OMFANG)};
+const dkDato = iso => iso ? iso.slice(8, 10) + '-' + iso.slice(5, 7) + '-' + iso.slice(0, 4) : '';
+const periodeTekst = k => (k.fra || k.til) ? (dkDato(k.fra) || 'første dato') + ' – ' + (dkDato(k.til) || 'sidste dato') : 'hele filen';
+const momsTekst = m => m === 'gross' ? 'Brutto' : 'Netto';
+function konvStatus(k) {
+  const st = k.status || {}, d = [];
+  if (st.import) d.push('importeret ' + (st.import.linjer ?? '?') + ' linjer ' + dkDato(String(st.import.tid || '').slice(0, 10)));
+  if (st.bilag) d.push(st.bilag.lagtPaa + ' bilag lagt på' + (st.bilag.kontrol ? ', ' + st.bilag.kontrol + ' til kontrol' : ''));
+  if (!st.import && st.proeve) d.push('prøvekørt ' + (st.proeve.ok ? 'OK' : 'med bemærkninger'));
+  return d.join(' · ') || 'ikke kørt endnu';
+}
+function visKonvLinjer() {
+  const k = KONV.konverteringer.find(x => x.id === KONV.aktiv);
+  document.querySelectorAll('.kvlinje').forEach(el => {
+    el.innerHTML = k ? '<div class="kv"><b>Konvertering: ' + esc(k.navn) + '</b> · ' + esc(periodeTekst(k)) + ' · ' + momsTekst(k.moms) + ' · ' + esc(OMFANG_TEKST[k.omfang] || k.omfang) + (k.laast ? ' · <span class="small">låst (importeret)</span>' : '') + ' <a href="#tk" class="small">skift i trin 3</a></div>'
+      : '<div class="pl gul"><b>Vælg først periode og moms i trin 3.</b></div>';
+  });
+  for (const id of ['pkKnap', 'imForbered', 'biForbered']) document.getElementById(id).disabled = !k;
+}
+function konvForm(k) {
+  const aar = INPUT ? Object.keys(INPUT.finans.pr_aar || {}).sort() : [];
+  const v = k || { fra: '', til: '', moms: 'net', omfang: 'full' };
+  const valgtAar = aar.find(y => v.fra === y + '-01-01' && v.til === y + '-12-31');
+  return '<div class="konvForm" style="margin-top:10px"><table>' +
+    '<tr><td style="width:120px">Periode</td><td><div class="row">' + aar.map(y => '<button type="button" class="sec periode' + (y === valgtAar ? ' valgt' : '') + '" data-fra="' + y + '-01-01" data-til="' + y + '-12-31">' + y + ' <span class="small">(' + INPUT.finans.pr_aar[y] + ' poster)</span></button>').join('') +
+    '<button type="button" class="sec periode' + (k && !v.fra && !v.til ? ' valgt' : '') + '" data-fra="" data-til="">Hele filen</button><button type="button" class="sec periode' + (k && !valgtAar && (v.fra || v.til) ? ' valgt' : '') + '" data-anden="1">Anden periode</button></div>' +
+    '<div class="row anden" style="margin-top:6px;' + (k && !valgtAar && (v.fra || v.til) ? '' : 'display:none') + '"><input type="text" id="kfFra" value="' + esc(dkDato(v.fra)) + '" placeholder="fra, fx 010525" style="max-width:150px"><span class="small" id="kfFraTekst"></span><input type="text" id="kfTil" value="' + esc(dkDato(v.til)) + '" placeholder="til, fx 300426" style="max-width:150px"><span class="small" id="kfTilTekst"></span></div></td></tr>' +
+    '<tr><td>Moms</td><td><label><input type="radio" name="kfMoms" value="net"' + (v.moms !== 'gross' ? ' checked' : '') + '> Netto</label> &nbsp; <label><input type="radio" name="kfMoms" value="gross"' + (v.moms === 'gross' ? ' checked' : '') + '> Brutto (momskoder i kladden)</label></td></tr>' +
+    '<tr><td>Omfang</td><td><select id="kfOmfang" style="max-width:320px">' + Object.entries(OMFANG_TEKST).map(([o, t]) => '<option value="' + esc(o) + '"' + (o === v.omfang ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></td></tr></table>' +
+    '<div class="row" style="margin-top:8px"><button id="kfGem" data-id="' + esc(k ? k.id : '') + '">' + (k ? 'Gem ændringer' : 'Gem konvertering') + '</button>' + (KONV.aktiv ? '<button type="button" class="sec" id="kfFortryd">Fortryd</button>' : '') + '</div><div id="kfMsg"></div></div>';
+}
+function bindKonvForm() {
+  const f = krop('k').querySelector('.konvForm'); if (!f) return;
+  let periode = null;
+  const valgt = f.querySelector('.periode.valgt'); if (valgt && !valgt.dataset.anden) periode = {fra: valgt.dataset.fra, til: valgt.dataset.til};
+  const tjF = datoFelt('kfFra'), tjT = datoFelt('kfTil');
+  f.querySelectorAll('.periode').forEach(b => b.onclick = e => {
+    e.stopPropagation(); f.querySelectorAll('.periode').forEach(x => x.classList.remove('valgt')); b.classList.add('valgt');
+    f.querySelector('.anden').style.display = b.dataset.anden ? '' : 'none';
+    periode = b.dataset.anden ? 'anden' : {fra: b.dataset.fra, til: b.dataset.til};
+  });
+  const fortryd = document.getElementById('kfFortryd'); if (fortryd) fortryd.onclick = e => { e.stopPropagation(); trinKonv(); };
+  document.getElementById('kfGem').onclick = async e => {
+    e.stopPropagation(); const m = document.getElementById('kfMsg');
+    if (!periode) { besked(m, 'Vælg en periode.', 'err'); return; }
+    let fra = '', til = '';
+    if (periode === 'anden') { if (!tjF() || !tjT()) { besked(m, 'Ret datoen.', 'err'); return; } fra = document.getElementById('kfFra').value; til = document.getElementById('kfTil').value; if (!fra && !til) { besked(m, 'Skriv en fra- og/eller til-dato.', 'err'); return; } }
+    else { fra = periode.fra; til = periode.til; }
+    try {
+      await api('/api/aftale/' + NR + '/konverteringer', {handling: 'gem', id: e.target.dataset.id || null, fra, til, moms: f.querySelector('[name=kfMoms]:checked').value, omfang: document.getElementById('kfOmfang').value});
+      koerAlt();
+    } catch (err) { besked(m, esc(err.message), 'err'); }
+  };
+}
+async function trinKonv() {
+  saet('k', 'vent');
+  try { KONV = await api('/api/aftale/' + NR + '/konverteringer', {}); }
+  catch (err) { krop('k').innerHTML = pl(esc(err.message), 'Ret fejlen og genindlæs siden.'); saet('k', 'err', 'kunne ikke læses'); visKonvLinjer(); return false; }
+  const k = KONV.konverteringer.find(x => x.id === KONV.aktiv);
+  visKonvLinjer();
+  if (!k) {
+    krop('k').innerHTML = pl('Der er ikke valgt en konvertering for aftalen.', 'Vælg periode og moms herunder og tryk "Gem konvertering". Valget bruges af prøvekonvertering, import og bilag – du skal ikke taste datoer igen.', '', true) + konvForm(null);
+    bindKonvForm(); saet('k', 'err', 'vælg periode og moms'); return false;
+  }
+  const andre = KONV.konverteringer.filter(x => x.id !== k.id);
+  krop('k').innerHTML = '<table><tr><td style="width:160px">Konvertering</td><td><b>' + esc(k.navn) + '</b>' + (k.laast ? ' <span class="small">· låst, fordi den er importeret</span>' : '') + '</td></tr>' +
+    '<tr><td>Periode</td><td>' + esc(periodeTekst(k)) + '</td></tr><tr><td>Moms</td><td>' + momsTekst(k.moms) + '</td></tr><tr><td>Omfang</td><td>' + esc(OMFANG_TEKST[k.omfang] || k.omfang) + '</td></tr>' +
+    '<tr><td>Status</td><td>' + esc(konvStatus(k)) + '</td></tr></table>' +
+    '<div class="row" style="margin-top:8px"><button class="sec" id="kNy">Ny konvertering</button>' + (k.laast ? '' : '<button class="sec" id="kRet">Ret</button>') + '</div>' +
+    (andre.length ? '<div style="margin-top:10px"><b>Andre konverteringer</b><table style="margin-top:4px">' + andre.map(x => '<tr><td>' + esc(x.navn) + '</td><td class="small">' + esc(periodeTekst(x)) + '</td><td class="small">' + esc(konvStatus(x)) + '</td><td style="text-align:right"><button class="sec" data-kvaelg="' + esc(x.id) + '">Vælg</button></td></tr>').join('') + '</table></div>' : '') +
+    '<div id="kForm"></div>';
+  document.getElementById('kNy').onclick = e => { e.stopPropagation(); document.getElementById('kForm').innerHTML = '<h2 style="margin-top:12px">Ny konvertering</h2>' + konvForm(null); bindKonvForm(); };
+  const ret = document.getElementById('kRet'); if (ret) ret.onclick = e => { e.stopPropagation(); document.getElementById('kForm').innerHTML = konvForm(k); bindKonvForm(); };
+  krop('k').querySelectorAll('[data-kvaelg]').forEach(b => b.onclick = async e => { e.stopPropagation(); try { await api('/api/aftale/' + NR + '/konverteringer', {handling: 'vaelg', id: b.dataset.kvaelg}); koerAlt(); } catch (err) { alert(err.message); } });
+  saet('k', 'ok', esc(k.navn) + ' · ' + esc(konvStatus(k)));
+  return true;
+}
+
 let KOERER = false;
 async function koerAlt() {
   if (KOERER) return; KOERER = true;
   try {
-    for (const n of [2, 3, 4]) saet(n, 'graa');
-    document.getElementById('pkKnap').disabled = true;
+    for (const n of [2, 'k', 3, 4]) saet(n, 'graa');
+    for (const id of ['pkKnap', 'imForbered', 'biForbered']) document.getElementById(id).disabled = true;
     if (!(await trin1())) return;
     if (!(await trin2())) return;
-    document.getElementById('pkKnap').disabled = false;
-    document.getElementById('imForbered').disabled = false;
-    document.getElementById('biForbered').disabled = false;
+    await trinKonv();
     trin3fil();
     await trin4();
     if (!START.mappingKilde) saet(3, 'err', 'MappingKilde mangler');
   } finally { KOERER = false; }
 }
-saet(5, 'ny'); document.getElementById('t5s').innerHTML = '<span class="small">Kør, når trin 1–2 er OK</span>';
-saet(6, 'ny'); document.getElementById('t6s').innerHTML = '<span class="small">Når trin 1–4 er grønne</span>';
+saet(5, 'ny'); document.getElementById('t5s').innerHTML = '<span class="small">Bruger konverteringen fra trin 3</span>';
+saet(6, 'ny'); document.getElementById('t6s').innerHTML = '<span class="small">Når trin 1–5 er grønne</span>';
 const mkKnap = document.getElementById('mkKnap');
 if (mkKnap) mkKnap.onclick = async (e) => {
   const m = document.getElementById('diagMsg'); e.target.disabled = true;
@@ -487,12 +567,11 @@ function datoFelt(id) {
   el.addEventListener('keydown', ev => { if (ev.key === 'Enter') tjek(); });
   return tjek;
 }
-const tjekFra = datoFelt('pkFra'), tjekTil = datoFelt('pkTil');
 document.getElementById('pkKnap').onclick = async (e) => {
   const m = document.getElementById('pkMsg');
-  if (!tjekFra() || !tjekTil()) { besked(m, 'Ret datoen, før kørslen startes.', 'err'); return; }
+  if (!KONV.aktiv) { besked(m, 'Vælg en konvertering i trin 3 først.', 'err'); return; }
   e.target.disabled = true; besked(m, 'Konverterer … (kan tage et par minutter)');
-  const valg = {fra: document.getElementById('pkFra').value, til: document.getElementById('pkTil').value, omfang: document.getElementById('pkOmfang').value, moms: document.getElementById('pkMoms').value};
+  const valg = {id: KONV.aktiv};
   try {
     const r = await api('/api/aftale/' + NR + '/proeve', valg);
     if (!r.ok) { besked(m, '<b>STOP:</b> ' + esc(r.fejl).replace(/\\n/g, '<br>') + '<div class="small" style="margin-top:6px">Log: ' + esc(r.log) + '</div>', 'err'); e.target.disabled = false; return; }
@@ -522,9 +601,7 @@ document.getElementById('pkKnap').onclick = async (e) => {
 
 // Trin 6: import til kassekladde (v0.6.0)
 const IMPORT_SCRIPT = `
-const tjekImFra = datoFelt('imFra'), tjekImTil = datoFelt('imTil');
-document.getElementById('imHent').onclick = e => { e.preventDefault(); for (const [a, b] of [['pkFra', 'imFra'], ['pkTil', 'imTil'], ['pkOmfang', 'imOmfang'], ['pkMoms', 'imMoms']]) document.getElementById(b).value = document.getElementById(a).value; tjekImFra(); tjekImTil(); };
-const imValg = () => ({fra: document.getElementById('imFra').value, til: document.getElementById('imTil').value, omfang: document.getElementById('imOmfang').value, moms: document.getElementById('imMoms').value});
+const imValg = () => ({id: KONV.aktiv});
 let IMPLAN = null;
 function imResume(r) {
   const x = r.resume || {};
@@ -536,15 +613,15 @@ function imResume(r) {
 }
 document.getElementById('imForbered').onclick = async (e) => {
   const m = document.getElementById('imMsg');
-  if (!tjekImFra() || !tjekImTil()) { besked(m, 'Ret datoen først.', 'err'); return; }
+  if (!KONV.aktiv) { besked(m, 'Vælg en konvertering i trin 3 først.', 'err'); return; }
   e.target.disabled = true; IMPLAN = null; besked(m, '⏳ Forbereder import: konverterer og kontrollerer mod e-conomic … (skriver intet)');
   try {
     const r = await api('/api/aftale/' + NR + '/import-forbered', imValg());
     if (!r.ok) { besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), 'Ret fejlen og forbered igen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
     else if (r.intetNyt) { besked(m, '✅ Alle valgte poster er allerede importeret (ImportHistorik). Der er intet nyt at importere.' + imResume(r), 'ok'); }
-    else if (!r.klar) { besked(m, imResume(r) + pl('Importen kan ikke køre endnu:<ul style="margin:4px 0">' + r.blokeringer.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>', 'Ret manglerne (se trin 3 og 4), og tryk "Forbered import" igen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
+    else if (!r.klar) { besked(m, imResume(r) + pl('Importen kan ikke køre endnu:<ul style="margin:4px 0">' + r.blokeringer.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>', 'Ret manglerne (se trin 4 og 5), og tryk "Forbered import" igen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
     else {
-      IMPLAN = {plan: r.plan, valg: r.valg};
+      IMPLAN = {plan: r.plan, id: KONV.aktiv};
       besked(m, '<div class="ok" style="font-size:16px">KLAR TIL IMPORT</div>' + imResume(r) +
         '<div class="pl gul" style="margin-top:10px"><div><span class="lbl">Bekræft</span><b>Skriv aftalenummer ' + esc(NR) + ' for at oprette ' + r.resume.linjer + ' kladdelinjer i \\'' + esc(r.resume.kladde.navn) + '\\'. Kladden bliver IKKE bogført.</b></div>' +
         '<div class="row" style="margin-top:8px"><input type="text" id="imBekraeft" placeholder="aftalenummer" style="max-width:160px" autocomplete="off"><button id="imStart" disabled>Importér</button></div>' +
@@ -553,7 +630,7 @@ document.getElementById('imForbered').onclick = async (e) => {
       inp.oninput = () => { knap.disabled = inp.value.trim() !== NR; };
       knap.onclick = async (ev) => {
         ev.stopPropagation(); knap.disabled = true; inp.disabled = true;
-        try { await api('/api/aftale/' + NR + '/import-start', {...IMPLAN.valg, plan: IMPLAN.plan, bekraeftelse: inp.value.trim()}); folgImport(); }
+        try { await api('/api/aftale/' + NR + '/import-start', {id: IMPLAN.id, plan: IMPLAN.plan, bekraeftelse: inp.value.trim()}); folgImport(); }
         catch (err) { besked(m, esc(err.message), 'err'); }
       };
     }
@@ -582,8 +659,6 @@ api('/api/aftale/' + NR + '/import-status', {}).then(s => { if (s && !s.ingen) f
 // Trin 7: bilag til kassekladden (v0.7.0)
 const BILAG_SCRIPT = `
 saet(7, 'ny'); document.getElementById('t7s').innerHTML = '<span class="small">Efter import – før bogføring</span>';
-const tjekBiFra = datoFelt('biFra'), tjekBiTil = datoFelt('biTil');
-document.getElementById('biHent').onclick = e => { e.preventDefault(); document.getElementById('biFra').value = document.getElementById('imFra').value; document.getElementById('biTil').value = document.getElementById('imTil').value; tjekBiFra(); tjekBiTil(); };
 const BI_TEKST = {'KLAR': 'klar til at blive lagt på', 'UPLOAD OK': 'lagt på nu', 'ALLEREDE UPLOAD OK': 'lå der allerede', 'UDEN FOR PERIODE': 'uden for perioden', 'FIL UDEN MAPPING': 'fil i ZIP uden bilag i Uniconta-posterne', 'LOKALT KLAR': 'fundet lokalt'};
 const BI_OK = new Set(['KLAR', 'UPLOAD OK', 'ALLEREDE UPLOAD OK', 'UDEN FOR PERIODE', 'LOKALT KLAR']);
 function biResume(r) {
@@ -596,10 +671,10 @@ function biResume(r) {
 }
 document.getElementById('biForbered').onclick = async (e) => {
   const m = document.getElementById('biMsg');
-  if (!tjekBiFra() || !tjekBiTil()) { besked(m, 'Ret datoen først.', 'err'); return; }
+  if (!KONV.aktiv) { besked(m, 'Vælg en konvertering i trin 3 først.', 'err'); return; }
   e.target.disabled = true; besked(m, '⏳ Forbereder bilag: pakker bilags-ZIP ud og matcher til kladden … (skriver intet)');
   try {
-    const r = await api('/api/aftale/' + NR + '/bilag-forbered', {fra: document.getElementById('biFra').value, til: document.getElementById('biTil').value});
+    const r = await api('/api/aftale/' + NR + '/bilag-forbered', {id: KONV.aktiv});
     if (!r.ok) besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), 'Ret fejlen og forbered igen.', aabnKnap('sti', 'Åbn loggen', r.log)), '');
     else if (!r.klar) besked(m, '<b>Ingen nye bilag at lægge på.</b>' + biResume(r), r.kode === 2 ? '' : 'ok');
     else {
@@ -610,7 +685,7 @@ document.getElementById('biForbered').onclick = async (e) => {
       inp.oninput = () => { knap.disabled = inp.value.trim() !== NR; };
       knap.onclick = async (ev) => {
         ev.stopPropagation(); knap.disabled = true; inp.disabled = true;
-        try { await api('/api/aftale/' + NR + '/bilag-start', {fra: r.valg.fra, til: r.valg.til, plan: r.plan, bekraeftelse: inp.value.trim()}); folgBilag(); }
+        try { await api('/api/aftale/' + NR + '/bilag-start', {id: KONV.aktiv, plan: r.plan, bekraeftelse: inp.value.trim()}); folgBilag(); }
         catch (err) { besked(m, esc(err.message), 'err'); }
       };
     }
