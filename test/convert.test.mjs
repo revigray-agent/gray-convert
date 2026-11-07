@@ -138,12 +138,20 @@ test('webserver: forside og aftaleside virker, fremmed Host-header afvises', asy
   const ny = lavServer({ port });
   srv.on('request', (req, res) => ny.emit('request', req, res));
   const base = `http://127.0.0.1:${port}`;
+  // v0.8.1: forsiden viser konverteringen ud fra kundens ImportHistorik (kun læsning)
+  const klient = path.join(rod, 'klientdata'), aftMappe = path.join(klient, '002 Test', 'GFinans', '2471807');
+  fs.mkdirSync(aftMappe, { recursive: true });
+  fs.copyFileSync(new URL('./fixtures/ImportHistorik-test-efter-import.json', import.meta.url), path.join(aftMappe, 'ImportHistorik-2471807.json'));
+  (await import('../src/indstillinger.mjs')).gem({ klientdataRod: klient });
+  (await import('../src/kunde.mjs')).gemKundenr('2471807', '002', klient);
   try {
     const f = await fetch(`${base}/`);
     assert.equal(f.status, 200);
     const t = await f.text();
     assert.match(t, /GRAY Convert/);
     assert.match(t, /2471807/);
+    assert.match(t, /netto<\/b> – importeret \d\d-\d\d-\d{4} \(2707 linjer\)/);
+    assert.ok(!fs.existsSync(path.join(aftMappe, 'Konverteringer-2471807.json')), 'forsiden skriver ikke hos kunden');
     assert.ok(!t.includes('grant-') && !t.includes(APP));
     assert.equal((await fetch(`${base}/aftale/2471807`)).status, 200);
     const k = await fetch(`${base}/api/aftale/2471807/kontroller`, { method: 'POST', body: '{}' });

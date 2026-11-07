@@ -105,3 +105,22 @@ export function registrer(stier, aftale, id, felt, data) {
   skriv(konverteringFil(stier, aftale), d);
   return k;
 }
+
+// v0.8.1: oversigt til forsiden. Læser kun (opretter ikke filen, heller ikke ud fra ImportHistorik).
+// Viser den aktive konvertering og hvor langt den er nået: ikke kørt → prøvekørt → importeret → bilag.
+export function oversigtKonvertering(stier, aftale) {
+  aftale = String(aftale);
+  const d = laes(stier, aftale) || { aktiv: null, konverteringer: fraImportHistorik(stier, aftale) };
+  const liste = d.konverteringer || [];
+  if (!liste.length) return null;
+  const k = liste.find(x => x.id === d.aktiv) || liste[liste.length - 1];
+  const s = k.status || {};
+  let trin = 'ikke kørt', tid = k.oprettet || '';
+  if (s.proeve) { trin = 'prøvekørt'; tid = s.proeve.tid; }
+  if (s.import) { trin = 'importeret'; tid = s.import.tid; }
+  return {
+    navn: k.navn, trin, tid, laast: Boolean(k.laast), antal: liste.length,
+    importLinjer: s.import?.linjer ?? null,
+    bilag: s.bilag ? { tid: s.bilag.tid, lagtPaa: (s.bilag.lagtPaa || 0) + (s.bilag.allerede || 0), kontrol: s.bilag.kontrol || 0 } : null,
+  };
+}

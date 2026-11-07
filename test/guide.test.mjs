@@ -55,4 +55,13 @@ test('siderne kan fortolkes og indeholder guidens trin', () => {
   for (const t of ['Forbindelse til e-conomic', 'Kunde og Uniconta-input', 'Konvertering: periode og moms', 'MappingKilde og momskoder', 'Klar i e-conomic?', 'Prøvekonvertering', 'Import til kassekladde', 'Bilag til kassekladden', 'Værktøjer']) assert.ok(h.includes(t), t);
   const f = forside({ aftaler: ['2471807'], kundenr: { 2471807: '002' }, aftaleStatus: { 2471807: { firmanavn: 'TEST', kontrol: { status: 'STOP', fejl: 3, tid: '2026-11-06T14:00:00Z' } } }, status: {}, indst: {} });
   assert.ok(f.includes('3 skal rettes') && f.includes('TEST'));
+  new Function(f.split('<script>')[1].split('</script>')[0]);
+  // v0.8.1: status viser konverteringen, kontrollen står som lille linje, og stien i indstillinger har backslash
+  const g = forside({ aftaler: ['2471807'], kundenr: { 2471807: '002' }, aftaleStatus: { 2471807: { firmanavn: 'TEST', kontrol: { status: 'KONTROLLÉR', tid: '2026-11-07T10:00:00Z' } } },
+    konv: { 2471807: { navn: '2025 netto', trin: 'importeret', tid: '2026-11-07T09:00:00Z', laast: true, antal: 1, importLinjer: 812, bilag: { lagtPaa: 65, kontrol: 34 } } }, status: {}, indst: {} });
+  assert.ok(g.includes('<b>2025 netto</b> – importeret 07-11-2026 (812 linjer) · bilag 65'), 'konvertering vises');
+  assert.ok(g.includes('kontrol: ⚠️ bør tjekkes (07-11-2026)'), 'kontrol som lille linje');
+  assert.ok(g.includes('class="srt">Status</th>'));
+  assert.ok(g.includes('&lt;kundemappe&gt;\\GFinans\\&lt;aftalenummer&gt;'), 'backslash i stien');
+  assert.ok(forside({ aftaler: ['1'], aftaleStatus: {}, status: {}, indst: {} }).includes('ingen konvertering'));
 });

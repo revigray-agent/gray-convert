@@ -15,7 +15,7 @@ import { bilagsdiagnose, sammenlignKladde } from './diagnose.mjs';
 import { efterkontrol, kopierHistorikFraEconAgent, historikFil } from './efterkontrol.mjs';
 import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, senesteStamdata, forberedImport, startImport, importStatus, forberedBilag, startBilag, bilagStatus } from './proeve.mjs';
 import * as H from './hemmelig.mjs';
-import { hentKonverteringer, gemKonvertering, vaelgKonvertering, aktivKonvertering, valgFor, registrer } from './konvertering.mjs';
+import { hentKonverteringer, gemKonvertering, vaelgKonvertering, aktivKonvertering, valgFor, registrer, oversigtKonvertering } from './konvertering.mjs';
 import { NAVN, VERSION, laasFil, browserMappe } from './stier.mjs';
 import { forside, aftaleSide } from './views.mjs';
 
@@ -71,7 +71,11 @@ export function lavServer({ port, stop = () => process.exit(0) }) {
         return res.end(fs.readFileSync(f));
       }
       if (req.method === 'GET' && p === '/') {
-        return html(res, forside({ aftaler: E.kendteAftaler(), kundenr: K.alleKundenr(), aftaleStatus: K.alleStatus(), status: E.status(), indst: I.hent() }));
+        const aftaler = E.kendteAftaler(), rod = I.hent().klientdataRod;
+        // v0.8.1: seneste konvertering pr. aftale (kun læsning hos kunden; fejl giver blot ingen visning)
+        const konv = {};
+        for (const nr of aftaler) { try { const st = K.stierForAftale(nr, rod); if (st) konv[nr] = oversigtKonvertering(st, nr); } catch {} }
+        return html(res, forside({ aftaler, kundenr: K.alleKundenr(), aftaleStatus: K.alleStatus(), konv, status: E.status(), indst: I.hent() }));
       }
       let m;
       if (req.method === 'GET' && (m = /^\/aftale\/([1-9]\d{0,11})$/.exec(p))) {

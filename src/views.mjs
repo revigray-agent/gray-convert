@@ -63,10 +63,24 @@ export function layout(titel, indhold, script = '') {
 <main>${indhold}</main><script>${KLIENT}${script}</script></body></html>`;
 }
 
-export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, status, indst }) {
+export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, konv = {}, status, indst }) {
   // v0.6.1: samme opbygning som forsiden i GRAY Rapport – logo, søgning, sortering og popup-vinduer til adgang og indstillinger
-  const stTekst = a => { const k = a?.kontrol; if (!k) return '<span class="small">ikke kontrolleret</span>'; const ikon = k.status === 'KLAR' ? '✅' : k.status === 'STOP' ? '❌' : '⚠️'; return ikon + ' ' + (k.status === 'KLAR' ? 'Klar' : k.status === 'STOP' ? `${k.fejl} skal rettes` : 'bør tjekkes') + ` <span class="small">(${esc(String(k.tid || '').slice(0, 10))})</span>`; };
-  const rows = aftaler.map(nr => `<tr data-nr="${esc(nr)}"><td>${esc(nr)}</td><td>${esc(aftaleStatus[nr]?.firmanavn || '')}</td><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">–</span>'}</td><td data-v="${esc(aftaleStatus[nr]?.kontrol?.tid || '')}">${stTekst(aftaleStatus[nr])}</td><td style="text-align:right"><a class="btn" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('');
+  const dkDato = t => { const x = String(t || ''); return /^\d{4}-\d{2}-\d{2}/.test(x) ? `${x.slice(8, 10)}-${x.slice(5, 7)}-${x.slice(0, 4)}` : ''; };
+  const kontrolTekst = a => { const k = a?.kontrol; if (!k) return 'ikke kontrolleret'; const ikon = k.status === 'KLAR' ? '✅' : k.status === 'STOP' ? '❌' : '⚠️'; return ikon + ' ' + (k.status === 'KLAR' ? 'klar' : k.status === 'STOP' ? `${k.fejl} skal rettes` : 'bør tjekkes') + (k.tid ? ` (${esc(dkDato(k.tid))})` : ''); };
+  // v0.8.1: status = seneste konvertering (prøvekørt/importeret/bilag) med kontrollen før import som lille linje under
+  const stTekst = nr => {
+    const o = konv[nr], a = aftaleStatus[nr];
+    let linje1 = '<span class="small">ingen konvertering</span>';
+    if (o) {
+      const ikon = o.trin === 'importeret' ? '✅' : o.trin === 'prøvekørt' ? '🔹' : '○';
+      const trin = o.trin === 'importeret' ? `importeret ${esc(dkDato(o.tid))}` + (o.importLinjer != null ? ` (${esc(o.importLinjer)} linjer)` : '') : o.trin === 'prøvekørt' ? `prøvekørt ${esc(dkDato(o.tid))}` : 'ikke kørt';
+      const bilag = o.bilag ? ` · bilag ${esc(o.bilag.lagtPaa)}` + (o.bilag.kontrol ? ` <span title="bilag der kræver kontrol">(⚠️ ${esc(o.bilag.kontrol)})</span>` : '') : '';
+      linje1 = `${ikon} <b>${esc(o.navn)}</b> – ${trin}${bilag}` + (o.antal > 1 ? ` <span class="small">(${esc(o.antal)} konverteringer)</span>` : '');
+    }
+    return `${linje1}<br><span class="small">kontrol: ${kontrolTekst(a)}</span>`;
+  };
+  const sortV = nr => konv[nr]?.tid || aftaleStatus[nr]?.kontrol?.tid || '';
+  const rows = aftaler.map(nr => `<tr data-nr="${esc(nr)}"><td>${esc(nr)}</td><td>${esc(aftaleStatus[nr]?.firmanavn || '')}</td><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">–</span>'}</td><td data-v="${esc(sortV(nr))}">${stTekst(nr)}</td><td style="text-align:right"><a class="btn" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('');
   const s = (b, ja, nej) => b ? `<span class="ok">${ja}</span>` : `<span class="err">${nej}</span>`;
   const advarsler = [];
   if (!status.harApp || !status.harAgent) advarsler.push(`<b>Adgangen til e-conomic er ikke sat op</b> (${!status.harApp ? 'AppSecretToken' : ''}${!status.harApp && !status.harAgent ? ' og ' : ''}${!status.harAgent ? 'agentens login' : ''} mangler). <button type="button" class="sec" data-dlg="dlgAdgang">Adgang til e-conomic</button>`);
@@ -76,8 +90,8 @@ ${advarsler.map(a => `<div class="pl gul" style="margin-bottom:10px">${a}</div>`
 <div class="panel"><div class="row" style="margin-bottom:10px"><input type="text" id="sog" placeholder="Søg, eller skriv et aftalenummer …" autofocus style="max-width:340px"><span id="antal" class="small"></span>
 <span style="margin-left:auto" class="row"><button type="button" class="sec" data-dlg="dlgAdgang">Adgang til e-conomic</button><button type="button" class="sec" data-dlg="dlgIndst">⚙ Programindstillinger</button></span></div>
 <div id="sogMsg"></div>
-<table id="liste"><colgroup><col style="width:110px"><col><col style="width:100px"><col style="width:220px"><col style="width:90px"></colgroup>
-<thead><tr><th data-s="0" class="srt">Aftalenr.</th><th data-s="1" class="srt">Firma</th><th data-s="2" class="srt">Kundenr.</th><th data-s="3" class="srt">Seneste kontrol</th><th></th></tr></thead>
+<table id="liste"><colgroup><col style="width:110px"><col><col style="width:100px"><col style="width:460px"><col style="width:90px"></colgroup>
+<thead><tr><th data-s="0" class="srt">Aftalenr.</th><th data-s="1" class="srt">Firma</th><th data-s="2" class="srt">Kundenr.</th><th data-s="3" class="srt">Status</th><th></th></tr></thead>
 <tbody>${rows || '<tr><td colspan="5" class="small">Ingen aftaler med token endnu. Åbn "Adgang til e-conomic" og hent adgangen fra EconAgent, eller skriv et aftalenummer i søgefeltet og hent token med agentbrugeren.</td></tr>'}</tbody></table></div>
 <dialog id="dlgAdgang" class="dlg"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Adgang til e-conomic</h2><button type="button" class="sec luk" title="Luk">✕</button></div>
 <table style="margin-top:8px"><tr><td style="width:170px">App (EconAgent)</td><td>${s(status.harApp, 'AppSecretToken gemt', 'Mangler')}</td></tr>
@@ -87,7 +101,7 @@ ${advarsler.map(a => `<div class="pl gul" style="margin-bottom:10px">${a}</div>`
 <div class="row"><input type="text" id="eaMappe" value="${esc(indst.econagentMappe)}" placeholder="EconAgent-mappe, fx O:\\EconAgent" style="flex:1;min-width:220px"><button id="migrer">Hent adgang fra EconAgent</button></div>
 <div id="migMsg"></div></dialog>
 <dialog id="dlgIndst" class="dlg"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Programindstillinger <span class="small">gælder alle aftaler</span></h2><button type="button" class="sec luk" title="Luk">✕</button></div>
-<p class="small" style="margin-top:8px">Klientdata-mappen indeholder kundemapperne "&lt;kundenr&gt; &lt;navn&gt;". Convert lægger aftalens filer i &lt;kundemappe&gt;\GFinans\&lt;aftalenummer&gt;.</p>
+<p class="small" style="margin-top:8px">Klientdata-mappen indeholder kundemapperne "&lt;kundenr&gt; &lt;navn&gt;". Convert lægger aftalens filer i &lt;kundemappe&gt;\\GFinans\\&lt;aftalenummer&gt;.</p>
 <div class="row"><input type="text" id="rod" value="${esc(indst.klientdataRod)}" placeholder="Klientdata-mappe, fx O:\\klientdata" style="flex:1;min-width:220px"><button id="gemRod">Gem</button></div>
 <div id="rodMsg"></div></dialog>
 <style>main{max-width:none}th.srt{cursor:pointer}th.asc::after{content:' ▲';font-size:9px}th.desc::after{content:' ▼';font-size:9px}

@@ -3,9 +3,9 @@
 Konverteringsmotor i GRAY Finans (Uniconta → e-conomic). Afløser EconAgent, som kører videre, indtil Convert kan det samme.
 Krav, beslutninger og status står i `PROJEKT.md`.
 
-## Hvad kan den? (v0.8.0)
+## Hvad kan den? (v0.8.1)
 
-**Forsiden** viser aftalerne med søgning og sortering. Knapperne "Adgang til e-conomic" og "⚙ Programindstillinger" åbner popup-vinduer.
+**Forsiden** viser aftalerne med søgning og sortering. Kolonnen Status viser den aktive konvertering (prøvekørt, importeret, bilag) og under den seneste kontrol før import. Knapperne "Adgang til e-conomic" og "⚙ Programindstillinger" åbner popup-vinduer.
 
 **Aftalesiden** er en guide i otte trin. Trin 1–5 kontrolleres automatisk, og hver fejl vises med hvad du skal gøre og en knap til løsningen (Åbn mappe, Kopiér sti, Vis i mappe):
 

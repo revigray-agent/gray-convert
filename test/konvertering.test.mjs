@@ -50,3 +50,19 @@ test('tidligere import i ImportHistorik bliver til en låst konvertering', () =>
   assert.match(k.navn, /netto$/);
   assert.ok(fs.existsSync(K.konverteringFil(st, '2460110')));
 });
+
+test('v0.8.1: oversigt til forsiden læser kun og viser trin', () => {
+  const st = stier('k3');
+  assert.equal(K.oversigtKonvertering(st, '2460110'), null, 'ingen konvertering');
+  fs.copyFileSync(path.join(FIX, 'ImportHistorik-test-efter-import.json'), path.join(st.aftaleMappe, 'ImportHistorik-2460110.json'));
+  const o1 = K.oversigtKonvertering(st, '2460110');
+  assert.deepEqual([o1.trin, o1.importLinjer, o1.laast, o1.bilag], ['importeret', 2707, true, null]);
+  assert.equal(fs.existsSync(K.konverteringFil(st, '2460110')), false, 'forsiden opretter ikke filen');
+  const d = K.hentKonverteringer(st, '2460110');
+  K.registrer(st, '2460110', d.aktiv, 'bilag', { lagtPaa: 0, allerede: 65, kontrol: 34 });
+  const o2 = K.oversigtKonvertering(st, '2460110');
+  assert.deepEqual([o2.trin, o2.bilag.lagtPaa, o2.bilag.kontrol, o2.antal], ['importeret', 65, 34, 1]);
+  K.gemKonvertering(st, '2460110', { fra: '010126', til: '311226', moms: 'gross', omfang: 'full' });
+  const o3 = K.oversigtKonvertering(st, '2460110');
+  assert.deepEqual([o3.navn, o3.trin, o3.antal], ['2026 brutto', 'ikke kørt', 2]);
+});
