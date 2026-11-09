@@ -1,6 +1,7 @@
 // GRAY Convert – webserver (node:http). Lytter kun på denne maskine (127.0.0.1) i v0.1 (B19).
 // Start: node src/server.mjs   (port 3071, kan ændres med PORT)
 import fs from 'node:fs';
+import path from 'node:path';
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import * as E from './economic.mjs';
@@ -71,11 +72,13 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu 
         return res.end(fs.readFileSync(f));
       }
       if (req.method === 'GET' && p === '/') {
-        const aftaler = E.kendteAftaler(), rod = I.hent().klientdataRod;
+        // v0.8.3: aftaler med token og aftaler oprettet med kundenummer (endnu uden token)
+        const tokens = E.kendteAftaler(), rod = I.hent().klientdataRod;
+        const aftaler = [...new Set([...tokens, ...Object.entries(K.alleKundenr()).filter(([, v]) => v).map(([k]) => k)])].sort((a, b) => Number(a) - Number(b));
         // v0.8.1: seneste konvertering pr. aftale (kun læsning hos kunden; fejl giver blot ingen visning)
         const konv = {};
         for (const nr of aftaler) { try { const st = K.stierForAftale(nr, rod); if (st) konv[nr] = oversigtKonvertering(st, nr); } catch {} }
-        return html(res, forside({ aftaler, kundenr: K.alleKundenr(), aftaleStatus: K.alleStatus(), konv, status: E.status(), indst: I.hent() }));
+        return html(res, forside({ aftaler, kundenr: K.alleKundenr(), aftaleStatus: K.alleStatus(), konv, tokens, status: E.status(), indst: I.hent() }));
       }
       let m;
       if (req.method === 'GET' && (m = /^\/aftale\/([1-9]\d{0,11})$/.exec(p))) {
@@ -102,6 +105,20 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu 
         await laesJson(req);
         E.startHentToken(m[1]);
         return json(res, 202, { startet: true });
+      }
+      // v0.8.3: Opret ny kunde på forsiden. Kundemappen slås op, mens der skrives (kun læsning).
+      if (req.method === 'GET' && p === '/api/kundemappe') {
+        const nr = K.tjekKundenr(url.searchParams.get('nr'));
+        return json(res, 200, { kundenr: nr, kundemappe: path.basename(K.findKundemappe(I.hent().klientdataRod, nr)) });
+      }
+      // Opretter kun GFinans\<aftale> med undermapper og gemmer kundenummeret (B12). Token hentes i trin 1.
+      if (req.method === 'POST' && p === '/api/ny-aftale') {
+        const b = await laesJson(req), nr = String(b.aftale ?? '').trim();
+        if (!/^[1-9]\d{3,11}$/.test(nr)) throw new Error('Aftalenummeret skal være 4–12 cifre uden foranstillet nul, fx 2471807.');
+        const har = K.hentKundenr(nr);
+        if (har) return json(res, 409, { fejl: `Aftale ${nr} findes allerede i Convert (kundenr. ${har}).`, findes: true, url: `/aftale/${nr}` });
+        const r = K.gemKundenr(nr, b.kundenr, I.hent().klientdataRod);
+        return json(res, 200, { aftale: nr, kundenr: r.kundenr, kundemappe: path.basename(r.kundemappe), url: `/aftale/${nr}` });
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/kunde$/.exec(p))) {
         const b = await laesJson(req);
