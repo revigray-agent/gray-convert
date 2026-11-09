@@ -65,7 +65,7 @@ test('siderne kan fortolkes og indeholder guidens trin', () => {
   assert.ok(g.includes('&lt;kundemappe&gt;\\GFinans\\&lt;aftalenummer&gt;'), 'backslash i stien');
   assert.ok(forside({ aftaler: ['1'], aftaleStatus: {}, status: {}, indst: {} }).includes('ingen konvertering'));
   // v0.8.2: kundenr. er første kolonne, og Stop-knappen findes i Programindstillinger
-  assert.ok(g.includes('<tr data-nr="2471807"><td>002</td><td>2471807</td><td>TEST</td>'));
+  assert.ok(g.includes('<tr data-nr="2471807" data-skjult="0" class=""><td>002</td><td>2471807</td><td>TEST</td>'));
   assert.ok(g.includes('<th data-s="0" class="srt">Kundenr.</th><th data-s="1" class="srt">Aftalenr.</th>'));
   assert.ok(g.includes('id="stopConvert"'));
   new Function(g.split('<script>')[1].split('</script>')[0]);

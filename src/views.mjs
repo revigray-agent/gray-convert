@@ -69,7 +69,7 @@ document.getElementById('logud')?.addEventListener('click', async e => { e.preve
 ${script}</script></body></html>`;
 }
 
-export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, konv = {}, tokens = aftaler, status, indst, admin = true }) {
+export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, konv = {}, tokens = aftaler, status, indst, admin = true, bruger = { navn: '', admin: true } }) {
   const kunAdm = admin ? '' : ' disabled title="Kun en admin kan ændre dette"';
   const harToken = new Set(tokens.map(String));
   // v0.6.1: samme opbygning som forsiden i GRAY Rapport – logo, søgning, sortering og popup-vinduer til adgang og indstillinger
@@ -88,17 +88,25 @@ export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, konv = {}, t
     return `${linje1}<br><span class="small">kontrol: ${kontrolTekst(a)}</span>`;
   };
   const sortV = nr => konv[nr]?.tid || aftaleStatus[nr]?.kontrol?.tid || '';
-  const rows = aftaler.map(nr => `<tr data-nr="${esc(nr)}"><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">–</span>'}</td><td>${esc(nr)}</td><td>${harToken.has(String(nr)) ? esc(aftaleStatus[nr]?.firmanavn || '') : '<span class="small">afventer token – åbn aftalen og tryk "Hent token"</span>'}</td><td data-v="${esc(sortV(nr))}">${stTekst(nr)}</td><td style="text-align:right"><a class="btn" href="/aftale/${esc(nr)}">Åbn</a></td></tr>`).join('');
+  // v0.9.5: Åbn · Gør privat/🔒 Privat · Overtag (admin) · Skjul/Vis · Slet (admin, kun skjulte) – som GRAY Rapport
+  const sy = nr => aftaleStatus[nr] || {};
+  const egen = nr => String(sy(nr).ejer || '').toLowerCase() === String(bruger?.navn || '').toLowerCase();
+  const knapper = nr => { const a = sy(nr);
+    return `<a class="btn" href="/aftale/${esc(nr)}">Åbn</a> <button type="button" class="sec priv" style="width:98px;padding-left:0;padding-right:0;text-align:center" data-v="${a.privat ? 0 : 1}" title="${a.privat ? `Privat – ejer: ${esc(a.ejer || 'ingen')}. Klik for at gøre åben.` : 'Gør privat, så kun du og administrator kan se den'}">${a.privat ? '🔒 Privat' : 'Gør privat'}</button>` +
+      (a.privat && admin && !egen(nr) ? ` <button type="button" class="sec overtag" title="Ejer: ${esc(a.ejer || 'ingen')}">Overtag</button>` : '') +
+      ` <button type="button" class="sec skjul" style="width:60px;padding-left:0;padding-right:0;text-align:center" title="${a.skjult ? 'Vis i listen igen' : 'Skjul i listen (slettes ikke)'}">${a.skjult ? 'Vis' : 'Skjul'}</button>` +
+      (a.skjult && admin ? ` <button type="button" class="sec sletr" data-nr="${esc(kundenr[nr] || '')}" title="Fjern aftalen fra listen. Kundens data røres ikke.">Slet</button>` : ''); };
+  const rows = aftaler.map(nr => `<tr data-nr="${esc(nr)}" data-skjult="${sy(nr).skjult ? 1 : 0}" class="${sy(nr).skjult ? 'skj' : ''}"><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">–</span>'}</td><td>${esc(nr)}</td><td>${harToken.has(String(nr)) ? esc(aftaleStatus[nr]?.firmanavn || '') : '<span class="small">afventer token – åbn aftalen og tryk "Hent token"</span>'}</td><td data-v="${esc(sortV(nr))}">${stTekst(nr)}</td><td style="text-align:right;white-space:nowrap">${knapper(nr)}</td></tr>`).join('');
   const s = (b, ja, nej) => b ? `<span class="ok">${ja}</span>` : `<span class="err">${nej}</span>`;
   const advarsler = [];
   if (!status.harApp || !status.harAgent) advarsler.push(`<b>Adgangen til e-conomic er ikke sat op</b> (${!status.harApp ? 'AppSecretToken' : ''}${!status.harApp && !status.harAgent ? ' og ' : ''}${!status.harAgent ? 'agentens login' : ''} mangler). <button type="button" class="sec" data-dlg="dlgAdgang">Adgang til e-conomic</button>`);
   if (!String(indst.klientdataRod || '').trim()) advarsler.push('<b>Klientdata-mappen er ikke angivet.</b> <button type="button" class="sec" data-dlg="dlgIndst">⚙ Programindstillinger</button>');
   return layout('Aftaler', `<img src="/static/logo.png" alt="GRAY Finans" style="float:right;height:54px;margin:2px 0 6px 16px"><h1>Aftaler</h1><p class="sub">Søg på kundenr., aftalenr. eller firma. – Enter åbner, når der kun er ét hit. Et nyt aftalenummer åbnes også med Enter. Klik på en overskrift for at sortere.</p>
 ${advarsler.map(a => `<div class="pl gul" style="margin-bottom:10px">${a}</div>`).join('')}
-<div class="panel"><div class="row" style="margin-bottom:10px"><input type="text" id="sog" placeholder="Søg, eller skriv et aftalenummer …" autofocus style="max-width:340px"><span id="antal" class="small"></span>
+<div class="panel"><div class="row" style="margin-bottom:10px"><input type="text" id="sog" placeholder="Søg, eller skriv et aftalenummer …" autofocus style="max-width:340px"><label><input type="checkbox" id="visSkjulte"> Vis skjulte</label><span id="antal" class="small"></span>
 <span style="margin-left:auto" class="row"><button type="button" class="sec" data-dlg="dlgAdgang">Adgang til e-conomic</button><button type="button" class="sec" data-dlg="dlgIndst">⚙ Programindstillinger</button></span></div>
 <div id="sogMsg"></div>
-<table id="liste"><colgroup><col style="width:100px"><col style="width:110px"><col><col style="width:460px"><col style="width:90px"></colgroup>
+<table id="liste"><colgroup><col style="width:100px"><col style="width:110px"><col><col style="width:430px"><col style="width:330px"></colgroup>
 <thead><tr><th data-s="0" class="srt">Kundenr.</th><th data-s="1" class="srt">Aftalenr.</th><th data-s="2" class="srt">Firma</th><th data-s="3" class="srt">Status</th><th></th></tr></thead>
 <tbody>${rows || '<tr><td colspan="5" class="small">Ingen aftaler endnu. Opret en ny kunde nedenfor, eller hent adgangen fra EconAgent under "Adgang til e-conomic".</td></tr>'}</tbody></table></div>
 <div class="panel" style="margin-top:14px"><h2 style="margin:0 0 4px">Opret ny kunde</h2>
@@ -126,16 +134,30 @@ ${advarsler.map(a => `<div class="pl gul" style="margin-bottom:10px">${a}</div>`
 <p class="small" style="margin:0 0 8px">Convert kører uden vindue. Stop den her, fx før du starter den på en anden pc. Start igen med "Start Convert.cmd". Stop afvises, mens en kørsel er i gang.</p>
 <div class="row"><button type="button" class="sec" id="stopConvert">Stop Convert</button></div>
 <div id="stopMsg"></div></dialog>
-<style>main{max-width:none}th.srt{cursor:pointer}th.asc::after{content:' ▲';font-size:9px}th.desc::after{content:' ▼';font-size:9px}
+<style>main{max-width:none}tr.skj td{opacity:.55}th.srt{cursor:pointer}th.asc::after{content:' ▲';font-size:9px}th.desc::after{content:' ▼';font-size:9px}
 .dlg{border:1px solid var(--line);border-radius:10px;padding:18px;background:var(--panel);color:var(--ink);width:min(620px,94vw);box-shadow:0 12px 40px rgba(0,0,0,.25)}.dlg::backdrop{background:rgba(0,0,0,.35)}</style>`, `
 // Popup-vinduer (lukkes med ✕, Esc eller klik udenfor)
 document.querySelectorAll('[data-dlg]').forEach(b => b.onclick = () => document.getElementById(b.dataset.dlg).showModal());
 document.querySelectorAll('dialog.dlg').forEach(dl => { dl.querySelector('.luk').onclick = () => dl.close(); dl.addEventListener('click', e => { if (e.target === dl) dl.close(); }); });
 // Søgning
-const tb = document.querySelector('#liste tbody'), sog = document.getElementById('sog');
+const tb = document.querySelector('#liste tbody'), sog = document.getElementById('sog'), vs = document.getElementById('visSkjulte');
+// v0.9.5: "Vis skjulte" huskes i browseren
+try { vs.checked = localStorage.getItem('gray-convert-vis-skjulte') === '1'; } catch (e) {}
+vs.addEventListener('change', () => { try { localStorage.setItem('gray-convert-vis-skjulte', vs.checked ? '1' : '0'); } catch (e) {} filtrer(); });
+async function synl(tr, data) { try { await api('/api/aftale/' + tr.dataset.nr + '/synlighed', data); location.reload(); } catch (e) { alert(e.message); } }
+tb.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const tr = b.closest('tr');
+  if (b.classList.contains('skjul')) return synl(tr, {felt: 'skjult', v: tr.dataset.skjult !== '1'});
+  if (b.classList.contains('priv')) { const v = Number(b.dataset.v); if (!confirm(v ? 'Gør aftalen privat? Kun du og administrator kan så se den.' : 'Gør aftalen åben for alle brugere?')) return; return synl(tr, {felt: 'privat', v: Boolean(v)}); }
+  if (b.classList.contains('overtag')) { if (!confirm('Overtag den private aftale? Den nuværende ejer mister adgangen.')) return; return synl(tr, {felt: 'overtag', v: true}); }
+  if (b.classList.contains('sletr')) {
+    const s = prompt('Fjern aftale ' + tr.dataset.nr + ' fra listen?\\n\\nKundens data (MappingKilde, ImportHistorik, filer) røres ikke.\\nSkriv aftalenummer eller kundenummer for at bekræfte:'); if (s === null) return;
+    try { await api('/api/aftale/' + tr.dataset.nr + '/slet', {bekraeft: s}); location.reload(); } catch (err) { alert(err.message); }
+  }
+});
 function filtrer() {
   const q = sog.value.trim().toLowerCase().split(/\\s+/).filter(Boolean); let n = 0, sidst = null;
-  tb.querySelectorAll('tr[data-nr]').forEach(tr => { const ok = q.every(w => tr.textContent.toLowerCase().includes(w)); tr.style.display = ok ? '' : 'none'; if (ok) { n++; sidst = tr; } });
+  tb.querySelectorAll('tr[data-nr]').forEach(tr => { const ok = q.every(w => tr.textContent.toLowerCase().includes(w)) && (vs.checked || q.length || tr.dataset.skjult !== '1'); tr.style.display = ok ? '' : 'none'; if (ok) { n++; sidst = tr; } });
   document.getElementById('antal').textContent = tb.querySelector('tr[data-nr]') ? n + ' aftale' + (n === 1 ? '' : 'r') : '';
   return n === 1 ? sidst : null;
 }
@@ -440,7 +462,7 @@ async function trin4() {
     const kontiStop = r.fund.filter(f => f.omraade === 'Konti');
     if (r.konti.mangler.length || kontiStop.length) {
       const tabel = r.konti.mangler.length ? '<table style="margin-top:6px"><tr><th>Uniconta</th><th>e-conomic</th><th>Navn</th><th>Moms</th></tr>' + r.konti.mangler.slice(0, 50).map(k => '<tr><td>' + esc(k.uniconta) + '</td><td>' + esc(k.economic) + (k.mappet ? ' <span class="small">(mappet)</span>' : '') + '</td><td>' + esc(k.navn) + '</td><td>' + esc(k.moms) + '</td></tr>').join('') + '</table>' : '';
-      punkt('err', 'Konti', pl(kontiStop.map(f => esc(f.tekst)).join(' '), 'Opret kontiene i e-conomic, eller skriv den e-conomic-konto, de skal bogføres på, i MappingKilde (fanen Konti, kolonnen EconomicKonto). Importfil til kontoplanen laves med &quot;Kontrollér kunder, leverandører og betalingsbetingelser&quot; nedenfor.', aabnKnap('mappingkilde', 'Åbn MappingKilde')) + tabel);
+      punkt('err', 'Konti', pl(kontiStop.map(f => esc(f.tekst)).join(' '), 'Tryk &quot;Lav importfiler til e-conomic&quot; og importér kontoplan-filen i e-conomic. Eller skriv den e-conomic-konto, de skal bogføres på, i MappingKilde (fanen Konti, kolonnen EconomicKonto). Tryk derefter &quot;Kontrollér igen&quot;.', '<button type="button" class="lavImport">Lav importfiler til e-conomic</button>' + aabnKnap('mappingkilde', 'Åbn MappingKilde')) + tabel);
     } else punkt('ok', 'Konti', 'Alle ' + r.kilde.kontiValgt + ' konti (heraf ' + r.kilde.kontiMedBevaegelse + ' med bevægelser) findes i e-conomic.');
     // Momskoder på nye konti (altid nødvendigt)
     const momsStop = r.fund.filter(f => f.omraade === 'Moms' && f.niveau === 'STOP');
@@ -473,9 +495,10 @@ function saet4(stamFejl, stamUkendt) {
 // Kunder, leverandører, konti og betalingsbetingelser (EconAgents dashboard). Kører kun på knaptryk (Excel, kan tage minutter).
 function visStamdata(r) {
   const el = document.getElementById('stamdataPunkt'); if (!el) return;
-  const knap = '<button id="stamKnap">' + (r ? 'Kontrollér kunder og leverandører igen' : 'Kontrollér kunder, leverandører og betalingsbetingelser') + '</button>';
-  const hoved = (st, tekst) => '<div class="punkt s-' + st + '"><div>' + IKON[st] + ' <b>Kunder, leverandører og betalingsbetingelser</b></div><div class="pTekst">' + tekst + '</div></div>';
-  if (!r) { el.innerHTML = hoved('warn', pl('Ikke kontrolleret endnu. Kontrollen bruger EconAgents dashboard og laver importfiler til det, der mangler i e-conomic. Den bruger Excel og kan tage et par minutter.', 'Tryk på knappen.', knap, true)) + '<div id="stamMsg"></div>'; bindStam(); saet4(false, true); return; }
+  // v0.9.5: knappen laver importfilerne (konti, kunder, leverandører, kontakter) – navnet siger nu det
+  const knap = '<button id="stamKnap">' + (r ? 'Lav importfilerne igen' : 'Lav importfiler til e-conomic') + '</button>';
+  const hoved = (st, tekst) => '<div class="punkt s-' + st + '"><div>' + IKON[st] + ' <b>Importfiler til e-conomic: konti, kunder, leverandører og betalingsbetingelser</b></div><div class="pTekst">' + tekst + '</div></div>';
+  if (!r) { el.innerHTML = hoved('warn', pl('Ikke lavet endnu. Convert sammenligner med e-conomic (EconAgents dashboard) og laver CSV-filer til det, der mangler: konti, kunder og leverandører (kunder og leverandører kun, når omfanget i trin 3 omfatter dem). Den bruger Excel og kan tage et par minutter.', 'Tryk på knappen, og importér filerne i e-conomic.', knap, true)) + '<div id="stamMsg"></div>'; bindStam(); saet4(false, true); return; }
   if (!r.ok) { el.innerHTML = hoved('err', pl(esc(r.fejl).replace(/\\n/g, '<br>'), goerTekst(r), knap + aabnKnap('sti', 'Åbn loggen', r.log))) + '<div id="stamMsg"></div>'; bindStam(); saet4(true); return; }
   const tid = String(r.korsel || '').replace('T', ' ').slice(0, 16);
   const tabel = (rows, felter, navne) => rows.length ? '<table style="margin-top:6px"><tr>' + navne.map(n => '<th>' + n + '</th>').join('') + '</tr>' + rows.map(x => '<tr>' + felter.map(f => '<td>' + esc(x[f]) + '</td>').join('') + '</tr>').join('') + '</table>' : '';
@@ -507,6 +530,8 @@ function visStamdata(r) {
     '<div class="row" style="margin-top:8px">' + knap + (r.mappeOutput ? aabnKnap('sti', 'Åbn mappen med filerne', r.mappeOutput) : '') + '</div>') + '<div id="stamMsg"></div>';
   bindStam(); saet4(fejl);
 }
+// "Lav importfiler til e-conomic" i boksen Konti bruger samme knap som afsnittet nedenfor
+document.addEventListener('click', e => { const b = e.target.closest('button.lavImport'); if (!b) return; e.stopPropagation(); const k = document.getElementById('stamKnap'); if (k) { k.scrollIntoView({behavior: 'smooth', block: 'center'}); k.click(); } });
 function bindStam() {
   const k = document.getElementById('stamKnap'); if (!k) return;
   k.onclick = async (e) => {

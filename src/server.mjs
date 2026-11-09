@@ -123,15 +123,20 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         if (p.startsWith('/api/')) return json(res, 401, { fejl: 'Du er ikke logget ind. Opdatér siden og log ind.', login: true });
         res.writeHead(302, { Location: '/login' }); return res.end();
       }
+      // v0.9.5: private aftaler – svarer som om aftalen ikke findes (som GRAY Rapport)
+      const am = /^\/(?:api\/)?aftale\/(\d+)(?:\/|$)/.exec(p);
+      if (am && !K.maaSe(am[1], s)) return p.startsWith('/api/') ? json(res, 404, { fejl: 'Aftalen findes ikke.' }) : svar(res, 404, 'text/plain; charset=utf-8', 'Siden findes ikke.');
       const kunAdmin = () => { if (!s.admin) { const e = new Error('Kun en admin kan ændre dette.'); e.status = 403; throw e; } };
       if (req.method === 'GET' && p === '/') {
         // v0.8.3: aftaler med token og aftaler oprettet med kundenummer (endnu uden token)
         const tokens = E.kendteAftaler(), rod = I.hent().klientdataRod;
-        const aftaler = [...new Set([...tokens, ...Object.entries(K.alleKundenr()).filter(([, v]) => v).map(([k]) => k)])].sort((a, b) => Number(a) - Number(b));
+        const aftaler = [...new Set([...tokens, ...Object.entries(K.alleKundenr()).filter(([, v]) => v).map(([k]) => k)])]
+          .filter(nr => !K.erFjernet(nr) && K.maaSe(nr, s)) // v0.9.5
+          .sort((a, b) => Number(a) - Number(b));
         // v0.8.1: seneste konvertering pr. aftale (kun læsning hos kunden; fejl giver blot ingen visning)
         const konv = {};
         for (const nr of aftaler) { try { const st = K.stierForAftale(nr, rod); if (st) konv[nr] = oversigtKonvertering(st, nr); } catch {} }
-        return html(res, forside({ aftaler, kundenr: K.alleKundenr(), aftaleStatus: K.alleStatus(), konv, tokens, status: E.status(), indst: I.hent(), admin: s.admin }), kraevLogin ? s : null);
+        return html(res, forside({ aftaler, kundenr: K.alleKundenr(), aftaleStatus: K.alleStatus(), konv, tokens, status: E.status(), indst: I.hent(), admin: s.admin, bruger: s }), kraevLogin ? s : null);
       }
       let m;
       if (req.method === 'GET' && (m = /^\/aftale\/([1-9]\d{0,11})$/.exec(p))) {
@@ -163,6 +168,17 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         if (har) return json(res, 409, { fejl: `Aftale ${nr} findes allerede i Convert (kundenr. ${har}).`, findes: true, url: `/aftale/${nr}` });
         const r = K.gemKundenr(nr, b.kundenr, I.hent().klientdataRod);
         return json(res, 200, { aftale: nr, kundenr: r.kundenr, kundemappe: path.basename(r.kundemappe), url: `/aftale/${nr}` });
+      }
+      // v0.9.5: Gør privat / åben, Overtag, Skjul / Vis og Slet (fjern fra listen) – som GRAY Rapport
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/synlighed$/.exec(p))) {
+        const b = await laesJson(req);
+        return json(res, 200, K.saetSynlighed(m[1], String(b.felt || ''), Boolean(b.v), s));
+      }
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/slet$/.exec(p))) {
+        const b = await laesJson(req);
+        K.fjernAftale(m[1], s, b.bekraeft);
+        console.log(`${new Date().toLocaleString('da-DK')} Aftale ${m[1]} fjernet fra listen af ${s.navn} (kundens data er urørt)`);
+        return json(res, 200, { ok: true });
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/kunde$/.exec(p))) {
         const b = await laesJson(req);

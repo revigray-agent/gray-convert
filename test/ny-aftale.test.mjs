@@ -54,7 +54,7 @@ test('opret ny kunde: opslag, oprettelse, dublet og fejl', async () => {
 
     // Forsiden viser den nye aftale uden token
     const t = await (await fetch(`${base}/`)).text();
-    assert.match(t, /<tr data-nr="2500001"><td>412<\/td><td>2500001<\/td><td><span class="small">afventer token/);
+    assert.match(t, /<tr data-nr="2500001" data-skjult="0" class=""><td>412<\/td><td>2500001<\/td><td><span class="small">afventer token/);
     assert.ok(t.includes('id="opretKunde"'));
     new Function(t.split('<script>')[1].split('</script>')[0]);
   } finally { await new Promise(r => srv.close(r)); }

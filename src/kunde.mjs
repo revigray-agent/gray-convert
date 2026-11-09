@@ -51,6 +51,41 @@ export function alleStatus() {
   return laesData().aftaler;
 }
 
+// ---- v0.9.5: åben / privat / skjult / fjernet – samme regler som GRAY Rapport (faelles/bruger.js maaSe, server.js) ----
+// Privat: kun ejeren (GFinans-brugernavn) og admin kan se aftalen. Skjult: vises kun med "Vis skjulte".
+// Fjernet ("Slet"): aftalen fjernes kun fra Convert-listen. Kundens data og aftalens token røres ikke.
+const sammeBruger = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+export function synlighed(aftale) {
+  const a = laesData().aftaler[String(aftale)] || {};
+  return { privat: Boolean(a.privat), ejer: a.ejer || null, skjult: Boolean(a.skjult), fjernet: Boolean(a.fjernet) };
+}
+export function maaSe(aftale, bruger) {
+  const s = synlighed(aftale);
+  return !s.privat || Boolean(bruger?.admin) || sammeBruger(s.ejer, bruger?.navn);
+}
+export function erFjernet(aftale) { return synlighed(aftale).fjernet; }
+export function saetSynlighed(aftale, felt, v, bruger) {
+  aftaleNavn(aftale);
+  const d = laesData(), a = d.aftaler[String(aftale)] || {};
+  if (felt === 'privat') { if (v) { a.privat = true; a.ejer = a.ejer || bruger.navn; } else { a.privat = false; delete a.ejer; } }
+  else if (felt === 'overtag') { if (!bruger.admin) { const e = new Error('Det kræver en administrator.'); e.status = 403; throw e; } a.ejer = bruger.navn; }
+  else if (felt === 'skjult') a.skjult = Boolean(v);
+  else throw new Error('Ukendt felt.');
+  d.aftaler[String(aftale)] = a; skrivData(d);
+  return synlighed(aftale);
+}
+export function fjernAftale(aftale, bruger, bekraeft) {
+  aftaleNavn(aftale);
+  if (!bruger?.admin) { const e = new Error('Det kræver en administrator.'); e.status = 403; throw e; }
+  const d = laesData(), a = d.aftaler[String(aftale)] || {};
+  if (!a.skjult) throw new Error('Skjul aftalen først.');
+  const svar = String(bekraeft ?? '').trim().toLowerCase();
+  if (!svar || ![String(aftale), a.kundenr].filter(Boolean).some(x => String(x).trim().toLowerCase() === svar)) throw new Error('Det indtastede passer ikke til aftalen. Intet er fjernet.');
+  d.aftaler[String(aftale)] = { fjernet: true, fjernetAf: bruger.navn, fjernetTid: new Date().toISOString(), tidligereKundenr: a.kundenr || null };
+  skrivData(d);
+  return true;
+}
+
 export function alleKundenr() {
   const a = laesData().aftaler;
   return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v.kundenr]));
@@ -115,7 +150,8 @@ export function gemKundenr(aftale, kundenr, rod) {
   opretAftaleMapper(stier);
   const d = laesData();
   const foer = d.aftaler[String(aftale)];
-  d.aftaler[String(aftale)] = { ...(foer || {}), kundenr: nr, gemt: new Date().toISOString(), ...(foer && foer.kundenr !== nr ? { tidligere: foer.kundenr } : {}) };
+  d.aftaler[String(aftale)] = { ...(foer || {}), kundenr: nr, gemt: new Date().toISOString(), ...(foer && foer.kundenr && foer.kundenr !== nr ? { tidligere: foer.kundenr } : {}) };
+  for (const k of ['fjernet', 'fjernetAf', 'fjernetTid', 'tidligereKundenr']) delete d.aftaler[String(aftale)][k]; // v0.9.5: oprettet igen efter "Slet"
   skrivData(d);
   const kunde = { aftalenummer: String(aftale), kundenummer: nr, kundemappe: path.basename(stier.kundemappe), opdateret: new Date().toISOString(), program: 'GRAY Convert' };
   const tmp = stier.kundefil + '.tmp';
