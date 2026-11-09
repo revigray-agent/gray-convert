@@ -54,7 +54,7 @@ try {
   log(`GRAY Convert – import til kassekladde. Aftale ${aftale}. Moms: ${vatMode === 'gross' ? 'BRUTTO' : 'NETTO'}. Fase: ${job.fase}.`);
 
   // 1) Konvertering og fjernelse af tidligere importerede bilagsgrupper (EconAgent)
-  const conversion = prepareReskontroConversion({ root, csvPath: job.csvPath, backupZip: job.backupZip, workDir });
+  const conversion = prepareReskontroConversion({ root, csvPath: job.csvPath, backupZip: job.backupZip, workDir, sourceMasterdata: (await import('./kildedata.mjs')).stamdataTilMotor({ root, csvPath: job.csvPath, backupZip: job.backupZip, workDir }) });
   if (digest(p.mappingFile) !== mappingFoer) throw new Error('STOP: MappingKilde mangler udfyldning (motoren ville ændre den). Tryk "Udfyld manglende fra Uniconta" i trin 3, og forbered importen igen.');
   const historyCheck = removePreviouslyImportedVoucherGroups(root, aftale, conversion);
   if (historyCheck.skippedRows) log(`ImportHistorik: ${historyCheck.skippedRows} linjer i ${historyCheck.skippedGroups} bilagsgrupper er importeret før og springes over.`);

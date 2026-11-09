@@ -483,7 +483,9 @@ function visStamdata(r) {
   const filKnap = f => f ? kopiKnap(f.sti) + visKnap(f.sti) : '';
   const dele = [];
   const sd = r.stamdata || {};
-  const part = (titel, liste, tal, filnavn, gruppetekst) => {
+  const sider = Array.isArray(r.sider) ? r.sider : ['Debitor', 'Kreditor'];
+  const part = (titel, liste, tal, filnavn, gruppetekst, side) => {
+    if (!sider.includes(side)) return '<div class="small">– ' + titel + ': ikke relevant ved ' + esc(r.omfang === 'finance' ? 'Kun finans' : 'det valgte omfang') + ' (kontrolleres ikke).</div>';
     if (!liste.length) return '<div class="small">✅ ' + titel + ': alle findes i e-conomic med rigtig gruppe og betalingsbetingelse.</div>';
     const f = fil(filnavn);
     const mangler = liste.filter(x => x.Status === 'MANGLER').length;
@@ -491,8 +493,8 @@ function visStamdata(r) {
       (f ? 'Importér filen ' + esc(f.navn) + ' i e-conomic. ' : '') + (tal?.review ? 'Opret de ' + tal.review + ', der ikke er med i filen, manuelt. ' : '') + 'Linjer med "FORKERT GRUPPE" eller betalingsbetingelse rettes på kunden/leverandøren i e-conomic. Tryk derefter "Kontrollér igen".',
       filKnap(f)) + tabel(liste, ['UnicontaNr', 'EconomicNr', 'Navn', 'Status', 'Handling'], ['Uniconta', 'e-conomic', 'Navn', 'Status', 'Handling']);
   };
-  dele.push(part('Leverandører', r.lister.kreditorer, sd.leverandoerer, 'EconAgent-leverandoerer-import', 'gruppe, momszone eller betalingsbetingelse'));
-  dele.push(part('Kunder', r.lister.debitorer, sd.kunder, 'EconAgent-kunder-import', 'gruppe, momszone eller betalingsbetingelse'));
+  dele.push(part('Leverandører', r.lister.kreditorer, sd.leverandoerer, 'EconAgent-leverandoerer-import', 'gruppe, momszone eller betalingsbetingelse', 'Kreditor'));
+  dele.push(part('Kunder', r.lister.debitorer, sd.kunder, 'EconAgent-kunder-import', 'gruppe, momszone eller betalingsbetingelse', 'Debitor'));
   if (r.lister.betaling.length) dele.push(pl(r.lister.betaling.length + ' betalingsbetingelse(r) fra Uniconta har ingen sikker modpart i e-conomic.', 'Opret betalingsbetingelsen i e-conomic, eller skriv e-conomic-nummeret i MappingKilde (fanen Betaling, kolonnen EconomicNr).', aabnKnap('mappingkilde', 'Åbn MappingKilde')) + tabel(r.lister.betaling, ['UnicontaNr', 'UnicontaNavn', 'Forslag', 'Status'], ['Uniconta', 'Navn', 'Forslag i e-conomic', 'Status']));
   if (sd.konti && sd.konti.missing) { const f = fil('EconAgent-kontoplan-import'); dele.push(pl(sd.konti.missing + ' konti mangler i e-conomic (' + sd.konti.ready + ' klar i importfil).', (f ? 'Importér ' + esc(f.navn) + ' i e-conomic' : 'Opret kontiene i e-conomic') + ', eller map dem i MappingKilde (fanen Konti).', filKnap(f) + filKnap(fil('EconAgent-sumkonti-import')))); }
   const kendt = /debitorer|kreditorer|betalingsbetingelse|finanskonti|regnskabsår|kassekladde|Kontoplan/i;

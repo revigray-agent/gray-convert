@@ -39,7 +39,7 @@ if (job.tilstand === 'stamdata') {
     if (path.resolve(p.installRoot) !== path.resolve(root)) throw new Error('STOP: Sandkassen blev ikke brugt som installationsrod.');
     const eco = JSON.parse(fs.readFileSync(job.economicFil, 'utf8'));
     const workDir = path.join(p.workDir, 'dashboard-data');
-    const conversion = prepareReskontroConversion({ root, csvPath: job.csvPath, backupZip: job.backupZip, workDir });
+    const conversion = prepareReskontroConversion({ root, csvPath: job.csvPath, backupZip: job.backupZip, workDir, sourceMasterdata: (await import('./kildedata.mjs')).stamdataTilMotor({ root, csvPath: job.csvPath, backupZip: job.backupZip, workDir }) });
     const sm = conversion.sourceMasterdata;
     const historyCheck = inspectImportHistory(root, aftale, conversion);
     if (!historyCheck.blockers.length) removePreviouslyImportedVoucherGroups(root, aftale, conversion);
@@ -121,7 +121,10 @@ if (job.tilstand === 'mapping') {
     if (path.resolve(p.installRoot) !== path.resolve(root)) throw new Error('STOP: Sandkassen blev ikke brugt som installationsrod.');
     const foer = digest(p.mappingFile);
     const workDir = path.join(p.workDir, 'mapping');
-    const data = resolveDefaultGroups(loadUnicontaMasterdata({ root, backupZip: job.backupZip, workDir, csvPath: job.csvPath }));
+    // v0.9.3: følger omfanget i den aktive konvertering. Ved "Kun finans" uden tidligere reskontro: ingen parter (som motoren).
+    const { brugerParter, udenParter } = await import('./kildedata.mjs');
+    const raa = loadUnicontaMasterdata({ root, backupZip: job.backupZip, workDir, csvPath: job.csvPath });
+    const data = brugerParter(root, job.omfang || 'full') ? resolveDefaultGroups(raa) : udenParter(raa);
     data.financeRows = readUnicontaCsv(job.csvPath).rows;
     const r = seedAgreementMappingSource(root, aftale, { sourceMasterdata: data });
     const m = loadAccountMappings(root, aftale); // dubletkontrol og læsning som motoren
@@ -148,7 +151,7 @@ try {
   const foer = { mapping: digest(p.mappingFile), historik: digest(p.historyFile) };
 
   const workDir = path.join(p.workDir, 'konvertering');
-  const c = prepareReskontroConversion({ root, csvPath: job.csvPath, backupZip: job.backupZip, workDir });
+  const c = prepareReskontroConversion({ root, csvPath: job.csvPath, backupZip: job.backupZip, workDir, sourceMasterdata: (await import('./kildedata.mjs')).stamdataTilMotor({ root, csvPath: job.csvPath, backupZip: job.backupZip, workDir }) });
   const h = inspectImportHistory(root, aftale, c);
   const out = writeReskontroOutputs({ root, conversion: c, workDir, agreement: aftale });
 

@@ -114,12 +114,13 @@ async function koerMappingJob(aftale, stier, { tilstand, hvad, art, filer = null
 
 // v0.4.1: Opret/udfyld kundens MappingKilde fra Uniconta-stamdata med EconAgents eget trin (seedAgreementMappingSource).
 // Findes filen, udfyldes kun tomme felter (EconAgents regel).
-export async function opretMappingKilde(aftale, stier, { vaelgInput = selectInputFiles, excelMinutter = 15 } = {}) {
+export async function opretMappingKilde(aftale, stier, { vaelgInput = selectInputFiles, excelMinutter = 15, omfang = 'full' } = {}) {
   aftale = String(aftale);
   if (igang.has(aftale)) throw new Error(`Der kører allerede ${igang.get(aftale)} for aftalen. Vent, til den er færdig.`);
   const filer = vaelgInput(stier.input);
   if (!filer.backupZipPath) throw new Error('STOP: Uniconta Totalbackup-ZIP mangler i input-mappen.');
-  return koerMappingJob(aftale, stier, { tilstand: 'mapping', hvad: 'en udfyldning af MappingKilde', art: 'mappingkilde', filer, excelMinutter });
+  if (!Object.hasOwn(SCOPES, omfang)) throw new Error(`Ukendt omfang: ${omfang}`);
+  return koerMappingJob(aftale, stier, { tilstand: 'mapping', hvad: 'en udfyldning af MappingKilde', art: 'mappingkilde', filer, excelMinutter, ekstra: { omfang } });
 }
 
 // v0.5.0: Gem valgte momskoder i MappingKilde/Moms (EconomicVærdi) med EconAgents eget gem-trin (applyMappingOperations, mode 'manual').
@@ -194,7 +195,8 @@ export async function kontrolStamdata(aftale, stier, economic, { vaelgInput = se
     const resultatFil = path.join(sandkasse, 'resultat.json');
     const r = fs.existsSync(resultatFil) ? JSON.parse(fs.readFileSync(resultatFil, 'utf8')) : { ok: false, fejl: `Motoren stoppede uden resultat (kode ${kode}). Se ${logFil}` };
     const uroert = digest(originaler.mapping) === foer.mapping && digest(originaler.historik) === foer.historik;
-    const samlet = { ...r, korsel, mappe: sandkasse, log: logFil, filer: [], uroert, varighedSek: 0 };
+    // v0.9.3: omfanget følger resultatet, så siden kan vise kunder/leverandører som "ikke relevant" ved Kun finans
+    const samlet = { ...r, korsel, mappe: sandkasse, log: logFil, filer: [], uroert, varighedSek: 0, omfang, sider: SCOPES[omfang]?.sides || [] };
     if (r.ok) {
       const maal = path.join(stier.output, STAMDATA_MAPPE);
       if (fs.existsSync(maal) && fs.readdirSync(maal).length) {

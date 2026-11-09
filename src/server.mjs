@@ -72,6 +72,9 @@ function kundeInfo(nr) {
   catch (e) { return { kundenr, fejl: e.message }; }
 }
 
+// v0.9.3: omfanget i den aktive konvertering (trin 3); uden konvertering: fuld som hidtil
+function omfangFor(st, nr) { try { return aktivKonvertering(st, nr)?.omfang || 'full'; } catch { return 'full'; } }
+
 export function lavServer({ port, stop = () => process.exit(0), igang = igangNu, kraevLogin = true, loginTimeout = 5000 }) {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -231,7 +234,7 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         await laesJson(req);
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
-        return json(res, 200, await kontrolStamdata(m[1], st, await hentEconomicStamdata(m[1])));
+        return json(res, 200, await kontrolStamdata(m[1], st, await hentEconomicStamdata(m[1]), { omfang: omfangFor(st, m[1]) }));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/stamdata-seneste$/.exec(p))) {
         await laesJson(req);
@@ -256,7 +259,7 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
         K.kopierMappingSkabelon(st, m[1]); // v0.9.2: skabelonen ligger hos kunden, også hvis udfyldningen fejler
-        return json(res, 200, await opretMappingKilde(m[1], st));
+        return json(res, 200, await opretMappingKilde(m[1], st, { omfang: omfangFor(st, m[1]) }));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/(bilagsdiagnose|kladde-sammenligning)$/.exec(p))) {
         await laesJson(req);
