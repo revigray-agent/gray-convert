@@ -271,7 +271,14 @@ export async function forberedImport(aftale, stier, valg, hemmelig, ekstra, { va
   } finally { igang.delete(aftale); }
 }
 
-export function startImport(aftale, stier, valg, { plan, bekraeftelse }, hemmelig, ekstra, { vaelgInput = selectInputFiles, efter = null } = {}) {
+// v0.9.0: brugernavn (GFinans-login) i Converts egen kørselslog og resultat.json for import og bilag. EconAgents filer røres ikke.
+function noterBruger(j, resultat, bruger) {
+  if (resultat && typeof resultat === 'object') resultat.bruger = bruger;
+  try { fs.appendFileSync(j.logFil, `\nKørt af bruger: ${bruger}\n`); } catch {}
+  try { if (fs.existsSync(j.resultatFil)) { const o = JSON.parse(fs.readFileSync(j.resultatFil, 'utf8')); o.bruger = bruger; fs.writeFileSync(j.resultatFil, JSON.stringify(o, null, 2)); } } catch {}
+}
+
+export function startImport(aftale, stier, valg, { plan, bekraeftelse }, hemmelig, ekstra, { vaelgInput = selectInputFiles, efter = null, bruger = null } = {}) {
   aftale = String(aftale);
   const v = tjekValg(valg);
   if (!/^[0-9a-f]{64}$/.test(String(plan || ''))) throw new Error('Forbered importen først.');
@@ -291,6 +298,7 @@ export function startImport(aftale, stier, valg, { plan, bekraeftelse }, hemmeli
       tilstand.resultat = fs.existsSync(j.resultatFil) ? JSON.parse(fs.readFileSync(j.resultatFil, 'utf8')) : { ok: false, fejl: `Importen stoppede uden resultat (kode ${kode}). Se loggen.` };
     } catch (e) { tilstand.resultat = { ok: false, fejl: e.message }; }
     finally {
+      if (bruger) noterBruger(j, tilstand.resultat, bruger);
       if (efter) { try { efter(tilstand.resultat); } catch (e) { tilstand.resultat.efterFejl = e.message; } }
       tilstand.koerer = false; igang.delete(aftale);
     }
@@ -399,7 +407,7 @@ export async function forberedBilag(aftale, stier, valg, hemmelig, ekstra, { vae
   } finally { igang.delete(aftale); }
 }
 
-export function startBilag(aftale, stier, valg, { plan, bekraeftelse }, hemmelig, ekstra, { vaelgInput = selectInputFiles, efter = null } = {}) {
+export function startBilag(aftale, stier, valg, { plan, bekraeftelse }, hemmelig, ekstra, { vaelgInput = selectInputFiles, efter = null, bruger = null } = {}) {
   aftale = String(aftale);
   const v = bilagValg(valg);
   if (!/^[0-9a-f]{64}$/.test(String(plan || ''))) throw new Error('Forbered bilagene først.');
@@ -418,6 +426,7 @@ export function startBilag(aftale, stier, valg, { plan, bekraeftelse }, hemmelig
       r = fs.existsSync(j.resultatFil) ? JSON.parse(fs.readFileSync(j.resultatFil, 'utf8')) : { ok: false, fejl: `Kørslen stoppede uden resultat (kode ${kode}). Se loggen.` };
     } catch (e) { r = { ok: false, fejl: e.message }; }
     try { Object.assign(r, bilagEfter(j, stier, r)); } catch (e) { r = { ...r, ok: false, fejl: e.message }; }
+    if (bruger) noterBruger(j, r, bruger);
     if (efter) { try { efter(r); } catch (e) { r.efterFejl = e.message; } }
     tilstand.resultat = r; tilstand.koerer = false; igang.delete(aftale);
   })();

@@ -135,7 +135,7 @@ test('webserver: forside og aftaleside virker, fremmed Host-header afvises', asy
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
   srv.removeAllListeners('request');
-  const ny = lavServer({ port });
+  const ny = lavServer({ port, kraevLogin: false });
   srv.on('request', (req, res) => ny.emit('request', req, res));
   const base = `http://127.0.0.1:${port}`;
   // v0.8.1: forsiden viser konverteringen ud fra kundens ImportHistorik (kun læsning)

@@ -49,6 +49,7 @@ const KLIENT = `
 async function api(url, data){
   const r = await fetch(url, {method: data === undefined ? 'GET' : 'POST', headers: {'Content-Type':'application/json'}, body: data === undefined ? undefined : JSON.stringify(data)});
   let j = {}; try { j = await r.json(); } catch {}
+  if (r.status === 401 && j.login) { location.href = '/login'; throw new Error(j.fejl); }
   if (!r.ok) throw new Error(j.fejl || ('HTTP ' + r.status));
   return j;
 }
@@ -59,11 +60,15 @@ function besked(el, tekst, slags){ el.innerHTML = tekst ? '<div class="msg ' + (
 export function layout(titel, indhold, script = '') {
   return `<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titel)} – ${NAVN}</title><link rel="icon" href="/static/ikon.ico"><style>${CSS}</style></head><body>
-<header><b>${NAVN} <span class="ver">v${VERSION}</span></b><a href="/">Aftaler</a><span class="small" style="margin-left:auto;color:#fff;opacity:.75">Import kun efter din bekræftelse – der bogføres aldrig</span></header>
-<main>${indhold}</main><script>${KLIENT}${script}</script></body></html>`;
+<header><b>${NAVN} <span class="ver">v${VERSION}</span></b><a href="/">Aftaler</a><span class="small" style="margin-left:auto;color:#fff;opacity:.75">Import kun efter din bekræftelse – der bogføres aldrig</span><!--bruger--></header>
+<main>${indhold}</main><script>${KLIENT}
+// v0.9.0: Log ud
+document.getElementById('logud')?.addEventListener('click', async e => { e.preventDefault(); try { await api('/api/logud', {}); } catch {} location.href = '/login'; });
+${script}</script></body></html>`;
 }
 
-export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, konv = {}, tokens = aftaler, status, indst }) {
+export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, konv = {}, tokens = aftaler, status, indst, admin = true }) {
+  const kunAdm = admin ? '' : ' disabled title="Kun en admin kan ændre dette"';
   const harToken = new Set(tokens.map(String));
   // v0.6.1: samme opbygning som forsiden i GRAY Rapport – logo, søgning, sortering og popup-vinduer til adgang og indstillinger
   const dkDato = t => { const x = String(t || ''); return /^\d{4}-\d{2}-\d{2}/.test(x) ? `${x.slice(8, 10)}-${x.slice(5, 7)}-${x.slice(0, 4)}` : ''; };
@@ -74,7 +79,7 @@ export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, konv = {}, t
     let linje1 = '<span class="small">ingen konvertering</span>';
     if (o) {
       const ikon = o.trin === 'importeret' ? '✅' : o.trin === 'prøvekørt' ? '🔹' : '○';
-      const trin = o.trin === 'importeret' ? `importeret ${esc(dkDato(o.tid))}` + (o.importLinjer != null ? ` (${esc(o.importLinjer)} linjer)` : '') : o.trin === 'prøvekørt' ? `prøvekørt ${esc(dkDato(o.tid))}` : 'ikke kørt';
+      const trin = o.trin === 'importeret' ? `importeret ${esc(dkDato(o.tid))}` + (o.importLinjer != null ? ` (${esc(o.importLinjer)} linjer)` : '') + (o.importBruger ? ` af ${esc(o.importBruger)}` : '') : o.trin === 'prøvekørt' ? `prøvekørt ${esc(dkDato(o.tid))}` : 'ikke kørt';
       const bilag = o.bilag ? ` · bilag ${esc(o.bilag.lagtPaa)}` + (o.bilag.kontrol ? ` <span title="bilag der kræver kontrol">(⚠️ ${esc(o.bilag.kontrol)})</span>` : '') : '';
       linje1 = `${ikon} <b>${esc(o.navn)}</b> – ${trin}${bilag}` + (o.antal > 1 ? ` <span class="small">(${esc(o.antal)} konverteringer)</span>` : '');
     }
@@ -105,12 +110,16 @@ ${advarsler.map(a => `<div class="pl gul" style="margin-bottom:10px">${a}</div>`
 <tr><td>Agentbruger</td><td>${s(status.harAgent, 'Login gemt', 'Mangler')}</td></tr>
 <tr><td>Aftaletokens</td><td>${tokens.length}</td></tr></table>
 <p class="small" style="margin-top:12px">Engangskopi fra EconAgent: login, AppSecretToken og alle verificerede aftaletokens. Hvert token kontrolleres mod e-conomic, før det gemmes. EconAgent ændres ikke. Nye aftaler får token med knappen "Hent token" på aftalesiden.</p>
-<div class="row"><input type="text" id="eaMappe" value="${esc(indst.econagentMappe)}" placeholder="EconAgent-mappe, fx O:\\EconAgent" style="flex:1;min-width:220px"><button id="migrer">Hent adgang fra EconAgent</button></div>
+<div class="row"><input type="text" id="eaMappe"${kunAdm} value="${esc(indst.econagentMappe)}" placeholder="EconAgent-mappe, fx O:\\EconAgent" style="flex:1;min-width:220px"><button id="migrer"${kunAdm}>Hent adgang fra EconAgent</button></div>
 <div id="migMsg"></div></dialog>
 <dialog id="dlgIndst" class="dlg"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Programindstillinger <span class="small">gælder alle aftaler</span></h2><button type="button" class="sec luk" title="Luk">✕</button></div>
 <p class="small" style="margin-top:8px">Klientdata-mappen indeholder kundemapperne "&lt;kundenr&gt; &lt;navn&gt;". Convert lægger aftalens filer i &lt;kundemappe&gt;\\GFinans\\&lt;aftalenummer&gt;.</p>
-<div class="row"><input type="text" id="rod" value="${esc(indst.klientdataRod)}" placeholder="Klientdata-mappe, fx O:\\klientdata" style="flex:1;min-width:220px"><button id="gemRod">Gem</button></div>
+<div class="row"><input type="text" id="rod"${kunAdm} value="${esc(indst.klientdataRod)}" placeholder="Klientdata-mappe, fx O:\\klientdata" style="flex:1;min-width:220px"><button id="gemRod"${kunAdm}>Gem</button></div>
 <div id="rodMsg"></div>
+<h3 style="margin:18px 0 4px">GFinans-server</h3>
+<p class="small" style="margin:0 0 8px">Brugere og login kommer fra GRAY Rapport (GFinans-serveren). ${admin ? '' : 'Kun en admin kan ændre adressen.'}</p>
+<div class="row"><input type="text" id="gfServer"${kunAdm} value="${esc(indst.gfinansServer || '')}" placeholder="fx http://192.168.30.8:3070" style="flex:1;min-width:220px"><button id="gemServer"${kunAdm}>Gem</button></div>
+<div id="serverMsg"></div>
 <h3 style="margin:18px 0 4px">Stop GRAY Convert</h3>
 <p class="small" style="margin:0 0 8px">Convert kører uden vindue. Stop den her, fx før du starter den på en anden pc. Start igen med "Start Convert.cmd". Stop afvises, mens en kørsel er i gang.</p>
 <div class="row"><button type="button" class="sec" id="stopConvert">Stop Convert</button></div>
@@ -179,6 +188,12 @@ document.getElementById('stopConvert').onclick = async (e) => {
   const msg = document.getElementById('stopMsg'); e.target.disabled = true;
   try { await api('/api/stop', {}); besked(msg, 'GRAY Convert er stoppet. Du kan lukke fanen. Start igen med "Start Convert.cmd".', 'ok'); document.body.style.opacity = '.85'; }
   catch (err) { besked(msg, esc(err.message), 'err'); e.target.disabled = false; }
+};
+document.getElementById('gemServer').onclick = async (e) => {
+  const msg = document.getElementById('serverMsg'); e.target.disabled = true;
+  try { const r = await api('/api/indstillinger', {gfinansServer: document.getElementById('gfServer').value}); besked(msg, 'Gemt: ' + esc(r.gfinansServer || '(tom)'), 'ok'); }
+  catch (err) { besked(msg, esc(err.message), 'err'); }
+  e.target.disabled = false;
 };
 document.getElementById('gemRod').onclick = async (e) => {
   const msg = document.getElementById('rodMsg'); e.target.disabled = true;
@@ -817,3 +832,35 @@ document.getElementById('kladdeKnap').onclick = async (e) => {
   } catch (err) { besked(m, esc(err.message), 'err'); }
   e.target.disabled = false;
 };`;
+
+// v0.9.0: login med GFinans-bruger (brugerne ligger i GRAY Rapport)
+export function loginSide({ server = '' }) {
+  return layout('Log ind', `<div class="panel" style="max-width:440px;margin:40px auto">
+<img src="/static/logo.png" alt="GRAY Finans" style="height:46px;margin-bottom:8px"><h1 style="margin:0 0 4px">Log ind</h1>
+<p class="small" style="margin:0 0 12px">Brug din GFinans-bruger (samme som i GRAY Rapport).</p>
+${server ? '' : `<div class="pl gul" style="margin-bottom:12px"><b>GFinans-serveren er ikke angivet.</b><br>Skriv adressen på GRAY Rapport (GFinans-serveren). Den kan bagefter kun ændres af en admin.
+<div class="row" style="margin-top:8px"><input type="text" id="server" placeholder="fx http://192.168.30.8:3070" style="flex:1"><button id="gemServer">Gem</button></div><div id="serverMsg"></div></div>`}
+<label for="navn" class="small">Brugernavn</label><input type="text" id="navn" autocomplete="username" ${server ? 'autofocus' : ''} style="width:100%;margin-bottom:8px">
+<label for="kode" class="small">Adgangskode</label><input type="password" id="kode" autocomplete="current-password" style="width:100%;margin-bottom:12px">
+<button id="logind"${server ? '' : ' disabled'}>Log ind</button>
+<div id="msg" style="margin-top:10px"></div>
+<p class="small" style="margin-top:14px">Server: ${server ? esc(server) : '(ikke angivet)'}</p></div>`, `
+const gs = document.getElementById('gemServer');
+if (gs) gs.onclick = async () => {
+  const msg = document.getElementById('serverMsg'); gs.disabled = true;
+  try { await api('/api/login/server', {gfinansServer: document.getElementById('server').value}); location.reload(); }
+  catch (e) { besked(msg, esc(e.message), 'err'); gs.disabled = false; }
+};
+async function logInd() {
+  const b = document.getElementById('logind'), msg = document.getElementById('msg'); if (b.disabled) return; b.disabled = true; besked(msg, 'Logger ind …');
+  try {
+    const r = await api('/api/login', {navn: document.getElementById('navn').value, kode: document.getElementById('kode').value});
+    document.getElementById('kode').value = '';
+    if (r.bruger && r.bruger.husket) { besked(msg, 'Logget ind uden server (husket login, gyldigt til ' + esc(new Date(r.bruger.gyldigTil).toLocaleString('da-DK')) + '). <a class="btn" href="/">Fortsæt</a>', 'warn'); return; }
+    location.href = '/';
+  } catch (e) { besked(msg, esc(e.message), 'err'); b.disabled = false; }
+}
+document.getElementById('logind').onclick = logInd;
+['navn', 'kode'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') logInd(); }));
+`).replace('<a href="/">Aftaler</a>', '');
+}

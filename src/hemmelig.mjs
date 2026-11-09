@@ -54,3 +54,16 @@ export function liste() {
   if (!fs.existsSync(mappe())) return [];
   return fs.readdirSync(mappe()).filter(n => /^[a-z0-9-]+\.json$/.test(n)).map(n => n.slice(0, -5));
 }
+
+// v0.9.0: kryptering af en værdi uden at gemme den i secrets (bruges til husket login lokalt på pc'en, samme nøgle)
+export function krypter(vaerdi) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', noegle(), iv);
+  const data = Buffer.concat([c.update(JSON.stringify(vaerdi), 'utf8'), c.final()]);
+  return { v: 1, iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), data: data.toString('base64') };
+}
+export function dekrypter(o) {
+  const d = crypto.createDecipheriv('aes-256-gcm', noegle(), Buffer.from(o.iv, 'base64'));
+  d.setAuthTag(Buffer.from(o.tag, 'base64'));
+  return JSON.parse(Buffer.concat([d.update(Buffer.from(o.data, 'base64')), d.final()]).toString('utf8'));
+}

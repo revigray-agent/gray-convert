@@ -18,7 +18,8 @@ import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, se
 import * as H from './hemmelig.mjs';
 import { hentKonverteringer, gemKonvertering, vaelgKonvertering, aktivKonvertering, valgFor, registrer, oversigtKonvertering } from './konvertering.mjs';
 import { NAVN, VERSION, laasFil, browserMappe } from './stier.mjs';
-import { forside, aftaleSide } from './views.mjs';
+import { forside, aftaleSide, loginSide } from './views.mjs';
+import * as LOGIN from './login.mjs';
 
 const MAX_BODY = 64 * 1024;
 
@@ -26,7 +27,14 @@ function svar(res, status, type, body) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
   res.end(body);
 }
-const html = (res, body) => svar(res, 200, 'text/html; charset=utf-8', body);
+const html = (res, body, s = null) => svar(res, 200, 'text/html; charset=utf-8', s ? body.replace('<!--bruger-->', brugerHtml(s)) : body);
+const escH = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dkTid = iso => { try { return new Date(iso).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ''; } };
+// v0.9.0: indlogget bruger og Log ud i topmenuen; husket login vises tydeligt
+function brugerHtml(s) {
+  const husket = s.husket ? ` <span style="background:#f6c343;color:#000;border-radius:4px;padding:1px 6px">uden server (husket login, gyldigt til ${escH(dkTid(s.gyldigTil))})</span>` : '';
+  return `<span class="small" style="margin-left:16px;color:#fff">👤 ${escH(s.navn)}${s.admin ? ' (admin)' : ''}${husket} · <a href="#" id="logud" style="color:#fff">Log ud</a></span>`;
+}
 const json = (res, status, obj) => svar(res, status, 'application/json; charset=utf-8', JSON.stringify(obj));
 
 function laesJson(req) {
@@ -59,7 +67,7 @@ function kundeInfo(nr) {
   catch (e) { return { kundenr, fejl: e.message }; }
 }
 
-export function lavServer({ port, stop = () => process.exit(0), igang = igangNu }) {
+export function lavServer({ port, stop = () => process.exit(0), igang = igangNu, kraevLogin = true, loginTimeout = 5000 }) {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
@@ -71,21 +79,8 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu 
         res.writeHead(200, { 'Content-Type': p.endsWith('.ico') ? 'image/x-icon' : 'image/png', 'Cache-Control': 'max-age=86400' });
         return res.end(fs.readFileSync(f));
       }
-      if (req.method === 'GET' && p === '/') {
-        // v0.8.3: aftaler med token og aftaler oprettet med kundenummer (endnu uden token)
-        const tokens = E.kendteAftaler(), rod = I.hent().klientdataRod;
-        const aftaler = [...new Set([...tokens, ...Object.entries(K.alleKundenr()).filter(([, v]) => v).map(([k]) => k)])].sort((a, b) => Number(a) - Number(b));
-        // v0.8.1: seneste konvertering pr. aftale (kun læsning hos kunden; fejl giver blot ingen visning)
-        const konv = {};
-        for (const nr of aftaler) { try { const st = K.stierForAftale(nr, rod); if (st) konv[nr] = oversigtKonvertering(st, nr); } catch {} }
-        return html(res, forside({ aftaler, kundenr: K.alleKundenr(), aftaleStatus: K.alleStatus(), konv, tokens, status: E.status(), indst: I.hent() }));
-      }
-      let m;
-      if (req.method === 'GET' && (m = /^\/aftale\/([1-9]\d{0,11})$/.exec(p))) {
-        return html(res, aftaleSide({ nr: m[1], status: E.status(m[1]), kunde: kundeInfo(m[1]), indst: I.hent() }));
-      }
-      // Bruges af "Stop Convert" i Programindstillinger og "Opdater Convert.cmd" (kun fra denne maskine, se lokal()).
-      // v0.8.2: afvises med 409, mens en kørsel (prøve, MappingKilde, stamdata, import, bilag) er i gang.
+      // ---- v0.9.0: login mod GFinans-serveren. Åbne ruter: statiske filer, login, /api/status og /api/stop (start/opdatering). ----
+      if (req.method === 'GET' && p === '/api/status') return json(res, 200, { navn: NAVN, version: VERSION });
       if (req.method === 'POST' && p === '/api/stop') {
         const g = igang();
         if (g.length) return json(res, 409, { fejl: `Convert kan ikke stoppes nu: der kører ${g.map(x => `${x.hvad} for ${x.aftale}`).join(', ')}. Vent, til den er færdig.`, igang: g });
@@ -93,7 +88,48 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu 
         setTimeout(stop, 200);
         return;
       }
-      if (req.method === 'GET' && p === '/api/status') return json(res, 200, { navn: NAVN, version: VERSION });
+      if (req.method === 'GET' && p === '/login') {
+        if (kraevLogin && LOGIN.session(req)) { res.writeHead(302, { Location: '/' }); return res.end(); }
+        return html(res, loginSide({ server: I.hent().gfinansServer }));
+      }
+      if (req.method === 'POST' && p === '/api/login/server') {
+        // Serveradressen kan kun angives her, når den mangler. Derefter kun af en indlogget admin (Programindstillinger).
+        if (I.hent().gfinansServer) return json(res, 403, { fejl: 'GFinans-serveren er allerede angivet. Den kan ændres af en admin under ⚙ Programindstillinger.' });
+        const b = await laesJson(req);
+        return json(res, 200, { gfinansServer: I.gem({ gfinansServer: String(b.gfinansServer || '') }).gfinansServer });
+      }
+      if (req.method === 'POST' && p === '/api/login') {
+        const b = await laesJson(req);
+        const r = await LOGIN.login(I.hent().gfinansServer, b.navn, b.kode, { timeout: loginTimeout });
+        if (!r.ok) return json(res, r.status || 401, { fejl: r.fejl });
+        res.setHeader('Set-Cookie', LOGIN.cookieSaet(r.token));
+        return json(res, 200, { ok: true, bruger: { navn: r.bruger.navn, admin: r.bruger.admin, husket: Boolean(r.bruger.husket), gyldigTil: r.bruger.gyldigTil || null } });
+      }
+      if (req.method === 'POST' && p === '/api/logud') {
+        LOGIN.logUd(req);
+        res.setHeader('Set-Cookie', LOGIN.cookieSlet());
+        return json(res, 200, { ok: true });
+      }
+      const s = kraevLogin ? LOGIN.session(req) : { navn: 'test', admin: true };
+      if (!s) {
+        if (p.startsWith('/api/')) return json(res, 401, { fejl: 'Du er ikke logget ind. Opdatér siden og log ind.', login: true });
+        res.writeHead(302, { Location: '/login' }); return res.end();
+      }
+      const kunAdmin = () => { if (!s.admin) { const e = new Error('Kun en admin kan ændre dette.'); e.status = 403; throw e; } };
+      if (req.method === 'GET' && p === '/') {
+        // v0.8.3: aftaler med token og aftaler oprettet med kundenummer (endnu uden token)
+        const tokens = E.kendteAftaler(), rod = I.hent().klientdataRod;
+        const aftaler = [...new Set([...tokens, ...Object.entries(K.alleKundenr()).filter(([, v]) => v).map(([k]) => k)])].sort((a, b) => Number(a) - Number(b));
+        // v0.8.1: seneste konvertering pr. aftale (kun læsning hos kunden; fejl giver blot ingen visning)
+        const konv = {};
+        for (const nr of aftaler) { try { const st = K.stierForAftale(nr, rod); if (st) konv[nr] = oversigtKonvertering(st, nr); } catch {} }
+        return html(res, forside({ aftaler, kundenr: K.alleKundenr(), aftaleStatus: K.alleStatus(), konv, tokens, status: E.status(), indst: I.hent(), admin: s.admin }), kraevLogin ? s : null);
+      }
+      let m;
+      if (req.method === 'GET' && (m = /^\/aftale\/([1-9]\d{0,11})$/.exec(p))) {
+        return html(res, aftaleSide({ nr: m[1], status: E.status(m[1]), kunde: kundeInfo(m[1]), indst: I.hent() }), kraevLogin ? s : null);
+      }
+      // /api/stop og /api/status: se login-blokken ovenfor (åbne ruter)
       if (req.method === 'GET' && p === '/api/hent-token/status') return json(res, 200, E.hentTokenStatus());
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/kontroller$/.exec(p))) {
         await laesJson(req);
@@ -164,7 +200,7 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu 
         const k = aktivKonvertering(st, m[1], b.id), valg = valgFor(k);
         if (m[2] === 'import-forbered') return json(res, 200, { ...(await forberedImport(m[1], st, valg, { app: c.app, grant: c.grant }, ekstra)), konvertering: k.navn });
         return json(res, 202, startImport(m[1], st, valg, { plan: b.plan, bekraeftelse: b.bekraeftelse }, { app: c.app, grant: c.grant, agent: H.hent('agent') }, ekstra,
-          { efter: r => { if (r?.ok && r.importeret) registrer(st, m[1], k.id, 'import', { linjer: r.resume?.linjer, korsel: r.korsel || null }); } }));
+          { bruger: s.navn, efter: r => { if (r?.ok && r.importeret) registrer(st, m[1], k.id, 'import', { linjer: r.resume?.linjer, korsel: r.korsel || null, bruger: s.navn }); } }));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/konverteringer$/.exec(p))) {
         const b = await laesJson(req);
@@ -184,7 +220,7 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu 
         const k = aktivKonvertering(st, m[1], b.id), valg = { fra: k.fra, til: k.til };
         if (m[2] === 'bilag-forbered') return json(res, 200, { ...(await forberedBilag(m[1], st, valg, { app: c.app, grant: c.grant }, ekstra)), konvertering: k.navn });
         return json(res, 202, startBilag(m[1], st, valg, { plan: b.plan, bekraeftelse: b.bekraeftelse }, { app: c.app, grant: c.grant, agent: H.hent('agent') }, ekstra,
-          { efter: r => { if (r?.ok) registrer(st, m[1], k.id, 'bilag', { lagtPaa: r.status?.['UPLOAD OK'] || 0, allerede: r.status?.['ALLEREDE UPLOAD OK'] || 0, kontrol: Object.entries(r.status || {}).filter(([s]) => !['UPLOAD OK', 'ALLEREDE UPLOAD OK', 'UDEN FOR PERIODE', 'KLAR'].includes(s)).reduce((a, [, n]) => a + n, 0) }); } }));
+          { bruger: s.navn, efter: r => { if (r?.ok) registrer(st, m[1], k.id, 'bilag', { bruger: s.navn, lagtPaa: r.status?.['UPLOAD OK'] || 0, allerede: r.status?.['ALLEREDE UPLOAD OK'] || 0, kontrol: Object.entries(r.status || {}).filter(([s]) => !['UPLOAD OK', 'ALLEREDE UPLOAD OK', 'UDEN FOR PERIODE', 'KLAR'].includes(s)).reduce((a, [, n]) => a + n, 0) }); } }));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/stamdata$/.exec(p))) {
         await laesJson(req);
@@ -229,12 +265,15 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu 
         return json(res, 200, m[2] === 'efterkontrol' ? await efterkontrol(m[1], st) : kopierHistorikFraEconAgent(I.hent().econagentMappe, m[1], st));
       }
       if (req.method === 'POST' && p === '/api/indstillinger') {
+        kunAdmin();
         const b = await laesJson(req);
+        if (typeof b.gfinansServer === 'string') return json(res, 200, I.gem({ gfinansServer: b.gfinansServer }));
         const rod = String(b.klientdataRod || '').trim();
         if (rod) { let st; try { st = fs.statSync(rod); } catch { throw new Error(`Mappen findes ikke: ${rod}`); } if (!st.isDirectory()) throw new Error(`Stien er ikke en mappe: ${rod}`); }
         return json(res, 200, I.gem({ klientdataRod: rod }));
       }
       if (req.method === 'POST' && p === '/api/migrer') {
+        kunAdmin();
         const b = await laesJson(req);
         const r = await migrerFraEconAgent(b.econagentMappe);
         I.gem({ econagentMappe: String(b.econagentMappe || '') });
@@ -242,7 +281,7 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu 
       }
       return svar(res, 404, 'text/plain; charset=utf-8', 'Siden findes ikke.');
     } catch (e) {
-      return json(res, 400, { fejl: String(e.message || e).slice(0, 500) });
+      return json(res, e.status === 403 ? 403 : 400, { fejl: String(e.message || e).slice(0, 500) });
     }
   });
 }
@@ -252,7 +291,7 @@ async function main() {
   try { L.tag(laasFil()); } catch (e) { console.error(e.message); process.exit(2); }
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(0));
   lavServer({ port }).listen(port, '127.0.0.1', () => {
-    console.log(`${new Date().toLocaleString('da-DK')} ${NAVN} v${VERSION} kører på http://localhost:${port} (kun denne maskine). Stop under ⚙ Programindstillinger.`);
+    console.log(`${new Date().toLocaleString('da-DK')} ${NAVN} v${VERSION} kører på http://localhost:${port} (kun denne maskine). Stop under ⚙ Programindstillinger. GFinans-server: ${I.hent().gfinansServer || '(ikke angivet)'}.`);
   });
 }
 

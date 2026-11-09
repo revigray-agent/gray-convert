@@ -10,6 +10,8 @@ export function tempMiljoe() {
   process.env.GRAY_CONVERT_LAAS = path.join(rod, 'convert.laas');
   process.env.GRAY_CONVERT_BROWSER = path.join(rod, 'browser');
   process.env.GRAY_CONVERT_DATA = path.join(rod, 'data', 'aftaler.json');
+  process.env.GRAY_CONVERT_LOGIN_FIL = path.join(rod, 'lokal', 'GFinans', 'Convert', 'login.json');
+  process.env.GRAY_CONVERT_LOGS = path.join(rod, 'logs');
   return rod;
 }
 
@@ -52,4 +54,28 @@ export async function lavZip(fil, filer) {
   fs.mkdirSync(path.dirname(fil), { recursive: true });
   fs.writeFileSync(fil, Buffer.concat([...lokale, cd, end]));
   return fil;
+}
+
+// v0.9.0: falsk GFinans-server (GRAY Rapport POST /api/gfinans/login). Svaret styres af brugernavnet.
+// jesper/hemmelig → 200 admin, anne/hemmelig → 200, midl → 403, spaerret → 429, ugyldig → 200 uden JSON, langsom → svarer efter 3 sek.
+export async function falskGFinans() {
+  const http = await import('node:http');
+  const kald = [];
+  const srv = http.createServer((req, res) => {
+    let b = ''; req.on('data', d => b += d); req.on('end', () => {
+      let j = {}; try { j = JSON.parse(b); } catch {}
+      kald.push({ url: req.url, navn: j.navn, modul: j.modul, harKode: typeof j.kode === 'string' });
+      const send = (st, o) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (req.url !== '/api/gfinans/login' || req.method !== 'POST') return send(404, { ok: false });
+      if (j.navn === 'langsom') return setTimeout(() => send(200, { ok: true, bruger: { navn: 'Langsom', admin: false } }), 3000);
+      if (j.navn === 'ugyldig') { res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<html>'); }
+      if (j.navn === 'midl') return send(403, { ok: false, fejl: 'Adgangskoden skal skiftes i GRAY Rapport, før den kan bruges.' });
+      if (j.navn === 'spaerret') return send(429, { ok: false, fejl: 'For mange forkerte forsøg. Prøv igen om lidt.' });
+      if (j.kode === 'hemmelig' && j.navn === 'jesper') return send(200, { ok: true, bruger: { navn: 'Jesper', admin: true } });
+      if (j.kode === 'hemmelig' && j.navn === 'anne') return send(200, { ok: true, bruger: { navn: 'Anne', admin: false } });
+      return send(401, { ok: false, fejl: 'Forkert brugernavn eller adgangskode.' });
+    });
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${srv.address().port}`, kald, luk: () => new Promise(r => { srv.closeAllConnections?.(); srv.close(r); }) };
 }

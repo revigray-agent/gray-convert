@@ -15,7 +15,7 @@ async function server() {
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
   srv.removeAllListeners('request');
-  const ny = lavServer({ port });
+  const ny = lavServer({ port, kraevLogin: false });
   srv.on('request', (req, res) => ny.emit('request', req, res));
   return { srv, base: `http://127.0.0.1:${port}` };
 }

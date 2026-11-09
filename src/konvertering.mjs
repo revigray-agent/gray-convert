@@ -120,7 +120,7 @@ export function oversigtKonvertering(stier, aftale) {
   if (s.import) { trin = 'importeret'; tid = s.import.tid; }
   return {
     navn: k.navn, trin, tid, laast: Boolean(k.laast), antal: liste.length,
-    importLinjer: s.import?.linjer ?? null,
+    importLinjer: s.import?.linjer ?? null, importBruger: s.import?.bruger || null,
     bilag: s.bilag ? { tid: s.bilag.tid, lagtPaa: (s.bilag.lagtPaa || 0) + (s.bilag.allerede || 0), kontrol: s.bilag.kontrol || 0 } : null,
   };
 }

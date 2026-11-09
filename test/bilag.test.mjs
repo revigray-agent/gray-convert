@@ -46,10 +46,14 @@ test('forbered: kontrolrapport uden upload; bilags-ZIP kræves', async () => {
 test('upload: kræver bekræftelse; uploader, gemmer bilagshistorik hos kunden og sender aldrig samme fil igen', async () => {
   const f = await forberedBilag(A, st, {}, hemmelig, ekstra, { vaelgInput });
   assert.throws(() => startBilag(A, st, {}, { plan: f.plan, bekraeftelse: '1' }, hemmelig, ekstra, { vaelgInput }), /Skriv aftalenummeret/);
-  startBilag(A, st, {}, { plan: f.plan, bekraeftelse: A }, hemmelig, ekstra, { vaelgInput });
+  startBilag(A, st, {}, { plan: f.plan, bekraeftelse: A }, hemmelig, ekstra, { vaelgInput, bruger: 'Jesper' });
   while (bilagStatus(A).koerer) await new Promise(r => setTimeout(r, 100));
   const r = bilagStatus(A).resultat;
   assert.equal(r.ok, true, r.fejl);
+  assert.equal(r.bruger, 'Jesper', 'v0.9.0: brugernavn i resultatet');
+  { const korsler = fs.readdirSync(path.join(st.work, 'bilag')).sort(); const sidste = path.join(st.work, 'bilag', korsler.at(-1));
+    assert.match(fs.readFileSync(path.join(sidste, 'koersel.log'), 'utf8'), /Kørt af bruger: Jesper/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(sidste, 'resultat.json'), 'utf8')).bruger, 'Jesper'); }
   assert.deepEqual(r.status, { 'UPLOAD OK': 1 });
   assert.equal(r.historikGemt, true);
   const h = JSON.parse(fs.readFileSync(bilagshistorikFil(st, A), 'utf8'));
