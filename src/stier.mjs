@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '0.9.1';
+export const VERSION = '0.9.2';
 export const NAVN = 'GRAY Convert';
 export const PROGRAM = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

@@ -144,3 +144,19 @@ test('stamdata (EconAgents dashboard): blokeringer, filer i output og intet ænd
   assert.ok(r2.arkiveret && fs.existsSync(path.join(r2.arkiveret, 'Dashboard.xlsx')));
   delete process.env.GRAY_CONVERT_TEST_EKSPORT;
 });
+
+test('v0.9.2: kopieret skabelon regnes som tom og bevares, hvis udfyldningen fejler', { skip: process.platform === 'win32' && 'kræver Excel – afprøves manuelt' }, async () => {
+  const { opretMappingKilde } = await import('../src/proeve.mjs');
+  const { laesMappinger } = await import('../src/kontrol.mjs');
+  const K = await import('../src/kunde.mjs');
+  const st = kunde('k8');
+  const mk = path.join(st.aftaleMappe, `MappingKilde-${A}.xlsx`);
+  fs.rmSync(mk);
+  assert.equal(K.kopierMappingSkabelon(st, A), true);
+  assert.equal(laesMappinger(mk).accounts.size, 0, 'tom');
+  const foer = sha(mk);
+  const r = await opretMappingKilde(A, st, { vaelgInput });
+  assert.equal(r.ok, false);
+  assert.equal(r.excel, true, 'Excel-fejl giver Excel-råd');
+  assert.equal(sha(mk), foer, 'skabelonen er uændret hos kunden');
+});

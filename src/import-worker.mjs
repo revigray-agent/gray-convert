@@ -140,9 +140,9 @@ try {
   log(`RESULTAT: ${conversion.rows.length} kladdelinjer importeret og verificeret via API. Kladden er IKKE bogført.`);
   skriv({ ok: true, fase: 'importer', importeret: true, resume, plan, verifikation: { ok: checked.ok, forventet: checked.expected ?? null, fundet: checked.actual ?? null } });
 } catch (e) {
-  const { samlFejl } = await import('./fejltekst.mjs');
+  const { forklarFejl } = await import('./fejltekst.mjs'); const fx = await forklarFejl(e.message, { backupZip: job.backupZip, workDir: job.sandkasse });
   log(`STOP: ${e.message}`);
-  skriv({ ok: false, fase: job.fase, faseNaaet, fejl: samlFejl(e.message), fejlFuld: e.message, uafklaret: faseNaaet === 'påbegyndt' });
+  skriv({ ok: false, fase: job.fase, faseNaaet, fejl: fx.fejl, goer: fx.goer, excel: fx.excel, fejlFuld: e.message, uafklaret: faseNaaet === 'påbegyndt' });
   process.exitCode = 1;
 }
 process.exit();

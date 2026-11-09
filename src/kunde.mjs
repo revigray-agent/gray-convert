@@ -98,6 +98,16 @@ export function stierForAftale(aftale, rod) {
 }
 
 // Gem kundenummer: kræver præcis én kundemappe. Opretter aftalemapperne og en lille kundefil i aftalemappen.
+// v0.9.2: MappingKilde-skabelonen kopieres til aftalemappen, når den mangler (som EconAgents ensureAgreementData).
+// Overskriver aldrig. "Udfyld fra Uniconta" udfylder bagefter kun tomme felter.
+export const MAPPING_SKABELON = () => path.join(PROGRAM, 'econagent', 'EconStamdata', 'MappingKilde-template.xlsx');
+export function kopierMappingSkabelon(stier, aftale) {
+  const maal = path.join(stier.aftaleMappe, `MappingKilde-${aftale}.xlsx`);
+  if (fs.existsSync(maal)) return false;
+  fs.copyFileSync(MAPPING_SKABELON(), maal, fs.constants.COPYFILE_EXCL);
+  return true;
+}
+
 export function gemKundenr(aftale, kundenr, rod) {
   aftaleNavn(aftale);
   const nr = tjekKundenr(kundenr);
@@ -111,5 +121,6 @@ export function gemKundenr(aftale, kundenr, rod) {
   const tmp = stier.kundefil + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(kunde, null, 2));
   fs.renameSync(tmp, stier.kundefil);
-  return { kundenr: nr, ...stier };
+  const mappingKopieret = kopierMappingSkabelon(stier, aftale);
+  return { kundenr: nr, ...stier, mappingKopieret };
 }

@@ -10,7 +10,7 @@ import * as L from './laas.mjs';
 import { migrerFraEconAgent } from './migrer.mjs';
 import * as K from './kunde.mjs';
 import { laesInput } from './input.mjs';
-import { kontrol, kopierMappingFraEconAgent, mappingFil, hentGyldigeMomskoder, hentEconomicStamdata } from './kontrol.mjs';
+import { kontrol, kopierMappingFraEconAgent, mappingFil, laesMappinger, hentGyldigeMomskoder, hentEconomicStamdata } from './kontrol.mjs';
 import { aabn } from './aaben.mjs';
 import { bilagsdiagnose, sammenlignKladde } from './diagnose.mjs';
 import { efterkontrol, kopierHistorikFraEconAgent, historikFil } from './efterkontrol.mjs';
@@ -63,7 +63,12 @@ function lokal(req, port) {
 function kundeInfo(nr) {
   const kundenr = K.hentKundenr(nr);
   if (!kundenr) return { kundenr: null };
-  try { const st = K.stierForAftale(nr, I.hent().klientdataRod); return { kundenr, ...st, mappingFil: mappingFil(st, nr), mappingKilde: fs.existsSync(mappingFil(st, nr)), historik: fs.existsSync(historikFil(st, nr)) }; }
+  try {
+    const st = K.stierForAftale(nr, I.hent().klientdataRod), mk = fs.existsSync(mappingFil(st, nr));
+    // v0.9.2: en MappingKilde uden konti (fx kopieret skabelon) regnes som tom
+    let mappingTom = false; if (mk) { try { mappingTom = laesMappinger(mappingFil(st, nr)).accounts.size === 0; } catch { mappingTom = false; } }
+    return { kundenr, ...st, mappingFil: mappingFil(st, nr), mappingKilde: mk, mappingTom, historik: fs.existsSync(historikFil(st, nr)) };
+  }
   catch (e) { return { kundenr, fejl: e.message }; }
 }
 
@@ -250,6 +255,7 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         await laesJson(req);
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        K.kopierMappingSkabelon(st, m[1]); // v0.9.2: skabelonen ligger hos kunden, også hvis udfyldningen fejler
         return json(res, 200, await opretMappingKilde(m[1], st));
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/(bilagsdiagnose|kladde-sammenligning)$/.exec(p))) {

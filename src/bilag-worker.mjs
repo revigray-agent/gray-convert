@@ -56,9 +56,9 @@ try {
     antalLinjer: rapport.length,
   });
 } catch (e) {
-  const { samlFejl } = await import('./fejltekst.mjs');
+  const { forklarFejl } = await import('./fejltekst.mjs'); const fx = await forklarFejl(e.message, { backupZip: job.backupZip, workDir: job.sandkasse });
   console.log(`STOP: ${e.message}`);
-  skriv({ ok: false, fase: job.fase, plan, klar, fejl: samlFejl(e.message), fejlFuld: e.message });
+  skriv({ ok: false, fase: job.fase, plan, klar, fejl: fx.fejl, goer: fx.goer, excel: fx.excel, fejlFuld: e.message });
   process.exitCode = 1;
 }
 process.exit();

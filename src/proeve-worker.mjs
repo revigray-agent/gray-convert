@@ -79,9 +79,9 @@ if (job.tilstand === 'stamdata') {
     if (md.customerContactFile) filer.push({ navn: path.basename(md.customerContactFile), sandkasse: rel(md.customerContactFile), beskrivelse: `Kontaktpersoner til kunder (${md.contacts.customers})` });
     fs.writeFileSync(resultatFil, JSON.stringify({ ok: true, tilstand: 'stamdata', aftale, blokeringer: result.blockers, advarsler: result.warnings || [], stats: result.stats, stamdata: { kunder: md.customers, leverandoerer: md.suppliers, konti: md.accounts, betaling: md.paymentTerms }, lister, filer }, null, 2), 'utf8');
   } catch (e) {
-    const { samlFejl } = await import('./fejltekst.mjs');
+    const { forklarFejl } = await import('./fejltekst.mjs'); const fx = await forklarFejl(e.message, { backupZip: job.backupZip, workDir: job.sandkasse });
     console.log(`STOP (fuld tekst): ${e.message}`);
-    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'stamdata', fejl: samlFejl(e.message), fejlFuld: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
+    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'stamdata', fejl: fx.fejl, goer: fx.goer, excel: fx.excel, fejlFuld: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
     process.exitCode = 1;
   }
   process.exit();
@@ -102,8 +102,8 @@ if (job.tilstand === 'moms') {
     for (const [k, v] of Object.entries(job.valg)) if (String(m.vats.get(k)?.['EconomicVærdi'] ?? '').trim() !== v) throw new Error(`Momskode ${k} blev ikke gemt som ${v}.`);
     fs.writeFileSync(resultatFil, JSON.stringify({ ok: true, tilstand: 'moms', aftale, valg: job.valg, aendret: foer !== digest(p.mappingFile) }, null, 2), 'utf8');
   } catch (e) {
-    const { samlFejl } = await import('./fejltekst.mjs');
-    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'moms', fejl: samlFejl(e.message), fejlFuld: e.message }, null, 2), 'utf8');
+    const { forklarFejl } = await import('./fejltekst.mjs'); const fx = await forklarFejl(e.message, { backupZip: job.backupZip, workDir: job.sandkasse });
+    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'moms', fejl: fx.fejl, goer: fx.goer, excel: fx.excel, fejlFuld: e.message }, null, 2), 'utf8');
     process.exitCode = 1;
   }
   process.exit();
@@ -127,9 +127,9 @@ if (job.tilstand === 'mapping') {
     const m = loadAccountMappings(root, aftale); // dubletkontrol og læsning som motoren
     fs.writeFileSync(resultatFil, JSON.stringify({ ok: true, tilstand: 'mapping', aftale, antal: r.counts, aendredeFaner: r.changedSheets, aendret: foer !== digest(p.mappingFile), fil: path.relative(root, p.mappingFile), konti: m.accounts.size }, null, 2), 'utf8');
   } catch (e) {
-    const { samlFejl } = await import('./fejltekst.mjs');
+    const { forklarFejl } = await import('./fejltekst.mjs'); const fx = await forklarFejl(e.message, { backupZip: job.backupZip, workDir: job.sandkasse });
     console.log(`STOP (fuld tekst): ${e.message}`);
-    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'mapping', fejl: samlFejl(e.message), fejlFuld: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
+    fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, tilstand: 'mapping', fejl: fx.fejl, goer: fx.goer, excel: fx.excel, fejlFuld: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
     process.exitCode = 1;
   }
   process.exit();
@@ -210,8 +210,8 @@ try {
     },
   }, null, 2), 'utf8');
 } catch (e) {
-  const { samlFejl } = await import('./fejltekst.mjs');
+  const { forklarFejl } = await import('./fejltekst.mjs'); const fx = await forklarFejl(e.message, { backupZip: job.backupZip, workDir: job.sandkasse });
   console.log(`STOP (fuld tekst): ${e.message}`);
-  fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, fejl: samlFejl(e.message), fejlFuld: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
+  fs.writeFileSync(resultatFil, JSON.stringify({ ok: false, fejl: fx.fejl, goer: fx.goer, excel: fx.excel, fejlFuld: e.message, stak: String(e.stack || '').split('\n').slice(0, 6) }, null, 2), 'utf8');
   process.exitCode = 1;
 }

@@ -46,6 +46,8 @@ details summary{cursor:pointer}
 `;
 
 const KLIENT = `
+// v0.9.2: "Det skal du gøre" fra Converts forklaring af motorens fejl; rådet om Excel kun ved Excel-fejl
+function goerTekst(r) { return r.goer ? esc(r.goer) : r.excel ? 'Luk MappingKilde og andre Excel-filer fra aftalen, og prøv igen. Fortsætter fejlen, så send loggen.' : 'Se loggen for detaljer. Kan du ikke se årsagen, så send loggen.'; }
 async function api(url, data){
   const r = await fetch(url, {method: data === undefined ? 'GET' : 'POST', headers: {'Content-Type':'application/json'}, body: data === undefined ? undefined : JSON.stringify(data)});
   let j = {}; try { j = await r.json(); } catch {}
@@ -247,7 +249,7 @@ ${trin(7, 'Bilag til kassekladden', `<p class="small">Lægger de fysiske bilag f
 <div id="biMsg"></div>`, 8)}
 </div>${vaerktoejer}`, `
 const NR = ${JSON.stringify(String(nr))};
-const START = ${JSON.stringify({ token: !!status.token, harApp: !!status.harApp, harAgent: !!status.harAgent, kundenr: kunde.kundenr || '', kundemappe: kunde.kundemappe || '', aftaleMappe: kunde.aftaleMappe || '', input: kunde.input || '', stier: { input: kunde.input || '', output: kunde.output || '', work: kunde.work || '', aftale: kunde.aftaleMappe || '', mappingkilde: kunde.mappingFil || '' }, kundeFejl: kunde.fejl || '', mappingKilde: !!kunde.mappingKilde, rodMangler })};
+const START = ${JSON.stringify({ token: !!status.token, harApp: !!status.harApp, harAgent: !!status.harAgent, kundenr: kunde.kundenr || '', kundemappe: kunde.kundemappe || '', mappingTom: Boolean(kunde.mappingTom), aftaleMappe: kunde.aftaleMappe || '', input: kunde.input || '', stier: { input: kunde.input || '', output: kunde.output || '', work: kunde.work || '', aftale: kunde.aftaleMappe || '', mappingkilde: kunde.mappingFil || '' }, kundeFejl: kunde.fejl || '', mappingKilde: !!kunde.mappingKilde, rodMangler })};
 ${GUIDE_SCRIPT}
 ${PROEVE_SCRIPT}
 ${IMPORT_SCRIPT}
@@ -373,6 +375,10 @@ function bindKunde() {
 
 // 3. MappingKilde (filen) – momskoderne udfyldes, når kontrollen (trin 4) har hentet e-conomics koder
 function trin3fil() {
+  if (START.mappingKilde && START.mappingTom) {
+    krop(3).innerHTML = pl('MappingKilde findes, men er tom (oprettet fra skabelonen). Den bruges til at oversætte Uniconta-konti, momskoder, kunder og leverandører til e-conomic.', 'Tryk "Udfyld fra Uniconta". Convert udfylder de tomme felter fra Uniconta-backuppen via Excel (kan tage nogle minutter). Du kan også udfylde den selv i Excel.', aabnKnap('mappingkilde', 'Åbn MappingKilde i Excel') + '<button id="mkOpret">Udfyld fra Uniconta</button>') + '<div id="mkMsg"></div>';
+    bindOpret(); saet(3, 'err', 'MappingKilde er tom'); return false;
+  }
   if (!START.mappingKilde) {
     krop(3).innerHTML = pl('Aftalen har ingen MappingKilde endnu. Den bruges til at oversætte Uniconta-konti, momskoder, kunder og leverandører til e-conomic.', 'Tryk "Opret MappingKilde". Convert udfylder den fra Uniconta-backuppen via Excel (kan tage nogle minutter).', '<button id="mkOpret">Opret MappingKilde</button>') + '<div id="mkMsg"></div>';
     bindOpret(); saet(3, 'err', 'MappingKilde mangler'); return false;
@@ -386,8 +392,8 @@ function bindOpret() {
     e.stopPropagation(); k.disabled = true; const m = document.getElementById('mkMsg'); besked(m, '⏳ Udfylder MappingKilde via Excel … (kan tage nogle minutter). Luk MappingKilde i Excel, hvis den er åben.');
     try {
       const r = await api('/api/aftale/' + NR + '/mappingkilde-opret', {});
-      if (!r.ok) { besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), 'Luk MappingKilde i Excel, hvis den er åben, og prøv igen. Fortsætter fejlen, så send loggen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); k.disabled = false; return; }
-      START.mappingKilde = true; koerAlt();
+      if (!r.ok) { besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), goerTekst(r), aabnKnap('sti', 'Åbn loggen', r.log)), ''); k.disabled = false; return; }
+      START.mappingKilde = true; START.mappingTom = false; koerAlt();
     } catch (err) { besked(m, esc(err.message), 'err'); k.disabled = false; }
   };
 }
@@ -412,7 +418,7 @@ function trin3moms(r) {
     besked(m, '⏳ Gemmer i MappingKilde via Excel … Luk MappingKilde i Excel, hvis den er åben.');
     try {
       const g = await api('/api/aftale/' + NR + '/moms-valg', {valg});
-      if (!g.ok) { besked(m, pl(esc(g.fejl).replace(/\\n/g, '<br>'), 'Luk MappingKilde i Excel og prøv igen.', aabnKnap('sti', 'Åbn loggen', g.log)), ''); k.disabled = false; return; }
+      if (!g.ok) { besked(m, pl(esc(g.fejl).replace(/\\n/g, '<br>'), goerTekst(g), aabnKnap('sti', 'Åbn loggen', g.log)), ''); k.disabled = false; return; }
       koerAlt();
     } catch (err) { besked(m, esc(err.message), 'err'); k.disabled = false; }
   };
@@ -470,7 +476,7 @@ function visStamdata(r) {
   const knap = '<button id="stamKnap">' + (r ? 'Kontrollér kunder og leverandører igen' : 'Kontrollér kunder, leverandører og betalingsbetingelser') + '</button>';
   const hoved = (st, tekst) => '<div class="punkt s-' + st + '"><div>' + IKON[st] + ' <b>Kunder, leverandører og betalingsbetingelser</b></div><div class="pTekst">' + tekst + '</div></div>';
   if (!r) { el.innerHTML = hoved('warn', pl('Ikke kontrolleret endnu. Kontrollen bruger EconAgents dashboard og laver importfiler til det, der mangler i e-conomic. Den bruger Excel og kan tage et par minutter.', 'Tryk på knappen.', knap, true)) + '<div id="stamMsg"></div>'; bindStam(); saet4(false, true); return; }
-  if (!r.ok) { el.innerHTML = hoved('err', pl(esc(r.fejl).replace(/\\n/g, '<br>'), 'Luk evt. Excel-filer fra aftalen og prøv igen. Fortsætter fejlen, så send loggen.', knap + aabnKnap('sti', 'Åbn loggen', r.log))) + '<div id="stamMsg"></div>'; bindStam(); saet4(true); return; }
+  if (!r.ok) { el.innerHTML = hoved('err', pl(esc(r.fejl).replace(/\\n/g, '<br>'), goerTekst(r), knap + aabnKnap('sti', 'Åbn loggen', r.log))) + '<div id="stamMsg"></div>'; bindStam(); saet4(true); return; }
   const tid = String(r.korsel || '').replace('T', ' ').slice(0, 16);
   const tabel = (rows, felter, navne) => rows.length ? '<table style="margin-top:6px"><tr>' + navne.map(n => '<th>' + n + '</th>').join('') + '</tr>' + rows.map(x => '<tr>' + felter.map(f => '<td>' + esc(x[f]) + '</td>').join('') + '</tr>').join('') + '</table>' : '';
   const fil = navn => (r.filer || []).find(f => f.navn.startsWith(navn));
@@ -639,7 +645,7 @@ document.getElementById('pkKnap').onclick = async (e) => {
   const valg = {id: KONV.aktiv};
   try {
     const r = await api('/api/aftale/' + NR + '/proeve', valg);
-    if (!r.ok) { besked(m, '<b>STOP:</b> ' + esc(r.fejl).replace(/\\n/g, '<br>') + '<div class="small" style="margin-top:6px">Log: ' + esc(r.log) + '</div>', 'err'); e.target.disabled = false; return; }
+    if (!r.ok) { besked(m, '<b>STOP:</b> ' + esc(r.fejl).replace(/\\n/g, '<br>') + (r.goer ? '<div style="margin-top:6px"><b>Det skal du gøre:</b> ' + esc(r.goer) + '</div>' : '') + '<div class="small" style="margin-top:6px">Log: ' + esc(r.log) + '</div>', 'err'); e.target.disabled = false; return; }
     const res = r.resultat, af = r.afstemning, hi = r.historik, k = r.kilde;
     const god = af.ok && !res.blokeringer.length && !hi.forskelle && !hi.blokeringer.length && r.originaler.uroert;
     let h = '<div style="font-size:16px;margin-bottom:8px" class="' + (god ? 'ok' : 'warn') + '">' + (god ? 'PRØVEKONVERTERING OK' : 'PRØVEKONVERTERING – SE BEMÆRKNINGER') + '</div>';
@@ -682,7 +688,7 @@ document.getElementById('imForbered').onclick = async (e) => {
   e.target.disabled = true; IMPLAN = null; besked(m, '⏳ Forbereder import: konverterer og kontrollerer mod e-conomic … (skriver intet)');
   try {
     const r = await api('/api/aftale/' + NR + '/import-forbered', imValg());
-    if (!r.ok) { besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), 'Ret fejlen og forbered igen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
+    if (!r.ok) { besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), (r.goer ? esc(r.goer) : 'Ret fejlen og forbered igen.'), aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
     else if (r.intetNyt) { besked(m, '✅ Alle valgte poster er allerede importeret (ImportHistorik). Der er intet nyt at importere.' + imResume(r), 'ok'); }
     else if (!r.klar) { besked(m, imResume(r) + pl('Importen kan ikke køre endnu:<ul style="margin:4px 0">' + r.blokeringer.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>', 'Ret manglerne (se trin 4 og 5), og tryk "Forbered import" igen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
     else {
@@ -740,7 +746,7 @@ document.getElementById('biForbered').onclick = async (e) => {
   e.target.disabled = true; besked(m, '⏳ Forbereder bilag: pakker bilags-ZIP ud og matcher til kladden … (skriver intet)');
   try {
     const r = await api('/api/aftale/' + NR + '/bilag-forbered', {id: KONV.aktiv});
-    if (!r.ok) besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), 'Ret fejlen og forbered igen.', aabnKnap('sti', 'Åbn loggen', r.log)), '');
+    if (!r.ok) besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), (r.goer ? esc(r.goer) : 'Ret fejlen og forbered igen.'), aabnKnap('sti', 'Åbn loggen', r.log)), '');
     else if (!r.klar) besked(m, '<b>Ingen nye bilag at lægge på.</b>' + biResume(r), r.kode === 2 ? '' : 'ok');
     else {
       besked(m, '<div class="ok" style="font-size:16px">' + r.klar + ' BILAG ER KLAR</div>' + biResume(r) +
