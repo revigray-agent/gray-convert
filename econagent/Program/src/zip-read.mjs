@@ -39,8 +39,15 @@ export function readZip(file) {
       if(!found)throw new Error('ZIP64-referencen mangler extra field.');
     }
     const name = b.subarray(pos + 46, pos + 46 + nameLen).toString('utf8').replaceAll('\\', '/');
-    if (entries.has(name)) throw new Error(`Dubletfil i ZIP: ${name}`);
-    entries.set(name, { name, size, read() {
+    // GRAY Convert v0.9.1 (B34): Uniconta kan eksportere samme fysiske bilag flere gange i bilags-ZIP'en.
+    // Dubletnavne for dokumenter springes ikke ud: de gemmes under en ekstra noegle, saa listen viser dem,
+    // og bilagsmotoren taeller identiske filer som et dokument. Dubletter af data (CSV/XML m.m.) stopper fortsat.
+    let key = name;
+    if (entries.has(name)) {
+      if (!/\.(pdf|png|jpe?g|tiff?|bmp|gif|webp|heic|docx?|xlsx?|odt|ods|rtf|eml|msg)$/i.test(name)) throw new Error(`Dubletfil i ZIP: ${name}`);
+      key = `${name}\u0000${i}`;
+    }
+    entries.set(key, { name, size, read() {
       if (flags & 1 || ![0, 8].includes(method) || size > 100 * 1024 * 1024) throw new Error(`ZIP-fil kan ikke læses sikkert: ${name}`);
       if (local + 30 > b.length || b.readUInt32LE(local) !== 0x04034b50) throw new Error('ZIP local header er ugyldig.');
       const from = local + 30 + b.readUInt16LE(local + 26) + b.readUInt16LE(local + 28);

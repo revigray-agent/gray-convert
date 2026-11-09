@@ -37,7 +37,7 @@ export async function falskEconomic() {
 export async function lavZip(fil, filer) {
   const zlib = await import('node:zlib');
   const lokale = [], central = []; let pos = 0;
-  for (const [navn, indhold] of Object.entries(filer)) {
+  for (const [navn, indhold] of (Array.isArray(filer) ? filer : Object.entries(filer))) { // v0.9.1: liste af [navn, indhold] tillader dubletnavne
     const data = Buffer.isBuffer(indhold) ? indhold : Buffer.from(indhold, 'utf8');
     const n = Buffer.from(navn, 'utf8'), crc = zlib.crc32(data);
     const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6);

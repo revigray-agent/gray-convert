@@ -3,11 +3,13 @@
 Filerne her er kopieret **uændret, byte for byte** fra EconAgent 2.6.8 (`revigray-agent/EconAgent`, gren `version/2.6.8`, commit `6975352`).
 Opbygningen er den samme som i EconAgent: `Program` (koden) og `EconStamdata` (standarderne) ved siden af hinanden. Så finder motorens egne stier og imports filerne uden ændringer. Ret dem ikke her: ændringer aftales særskilt og dokumenteres i `PROJEKT.md`.
 
+**Undtagelse (B34, Convert v0.9.1, 9.11.2026):** `src/zip-read.mjs` er ændret ét sted: dubletnavne for dokumenter (PDF, billeder m.m.) i en ZIP stopper ikke længere læsningen, fordi Uniconta kan eksportere samme fysiske bilag flere gange. Dubletter af data (CSV/XML) stopper fortsat. SHA256 i tabellen er den ændrede fil.
+
 `.gitattributes` beskytter mappen mod omkodning af linjeskift (`econagent/** -text`). Testen `econagent-filer er uændrede` kontrollerer SHA256.
 
 | SHA256 | Fil |
 |---|---|
-| `0c84dcb33f4cd555c5a4b16a34f6d98ee67dbce3fc9c61a50a200b50b752462c` | `src/zip-read.mjs` |
+| `cbf3ff03cdc86c51e39ae8f5d6fde72fb54505709ecf3bb7a535752987461e59` | `src/zip-read.mjs` |
 | `ac831afeeb461b34d1222e61694d4d4ea7ca2406acbfb4a8a652f6dd93f70712` | `core/bilag-v098/archive.mjs` |
 | `0d271a8c70f1b58fb226cc6aac7ec0150efabeb1310f329b9c6fd8f1d69cd1f9` | `core/bilag-v098/vendor/zip-reader.cjs` |
 | `24c5f7aaefb6887246a624000dea5735caf8be0e18b9dae6fa4a17c3693e9161` | `UnicontaImport/uniconta-parser.mjs` |
