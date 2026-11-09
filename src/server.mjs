@@ -179,7 +179,9 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         await laesJson(req);
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
-        const r = await kontrol(m[1], st);
+        // v0.9.4: kontrollen gælder perioden i den aktive konvertering (trin 3)
+        let periode = null; try { const k = aktivKonvertering(st, m[1]); periode = k ? { fra: k.fra, til: k.til } : null; } catch {}
+        const r = await kontrol(m[1], st, { periode });
         try { K.gemStatus(m[1], { firmanavn: r.firmanavn || null, kontrol: { status: r.status, fejl: r.fund.filter(f => f.niveau === 'STOP').length, bemaerkninger: r.fund.filter(f => f.niveau !== 'STOP').length, tid: r.kontrolleret } }); } catch {}
         return json(res, 200, r);
       }

@@ -67,6 +67,16 @@ test('STOP: manglende konto, kladde og regnskabsår; momskode på ny konto uden 
   assert.deepEqual(r.regnskabsaarMangler, { antal: 1, fra: '2026-02-03', til: '2026-02-03' });
 });
 
+test('v0.9.4: regnskabsår kontrolleres kun for perioden i trin 3', async () => {
+  const api = eco({ aar: [['2025', '2025-01-01', '2025-12-31']] });
+  const alt = await kontrol('2465930', st, { api });
+  assert.ok(alt.regnskabsaarMangler, 'uden periode: 2026-datoen mangler');
+  const r = await kontrol('2465930', st, { api, periode: { fra: '2025-01-01', til: '2025-12-31' } });
+  assert.equal(r.regnskabsaarMangler, null);
+  assert.ok(!r.fund.some(f => f.omraade === 'Regnskabsår'));
+  assert.ok(r.periode && r.kilde.poster < r.periode.posterIAlt);
+});
+
 test('ikke-tom kladde giver KONTROLLER, ikke STOP', async () => {
   const r = await kontrol('2465930', st, { api: eco({ linjer: [{ entryNumber: 1 }] }) });
   assert.ok(r.fund.some(f => f.omraade === 'Kladde' && f.niveau === 'KONTROLLER'));

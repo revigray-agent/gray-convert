@@ -3,7 +3,7 @@
 Konverteringsmotor i GRAY Finans (Uniconta → e-conomic). Afløser EconAgent, som kører videre, indtil Convert kan det samme.
 Krav, beslutninger og status står i `PROJEKT.md`.
 
-## Hvad kan den? (v0.9.3)
+## Hvad kan den? (v0.9.4)
 
 **Login:** man logger ind med sin GFinans-bruger (brugerne ligger i GRAY Rapport, GFinans-serveren). Adressen angives første gang på login-siden og kan derefter kun ændres af en admin under ⚙ Programindstillinger. Svarer serveren ikke, kan en bruger, der har logget ind på pc'en inden for 7 dage, komme ind med husket login.
 

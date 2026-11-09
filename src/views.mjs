@@ -435,12 +435,12 @@ async function trin4() {
     // Regnskabsår
     const aarListe = r.regnskabsaar.length ? r.regnskabsaar.map(y => esc(y.navn) + ' (' + esc(y.fra) + ' – ' + esc(y.til) + ')').join(', ') : 'ingen';
     if (r.regnskabsaarMangler) punkt('err', 'Regnskabsår', pl('Bogføringsdatoer fra ' + esc(r.regnskabsaarMangler.fra) + ' til ' + esc(r.regnskabsaarMangler.til) + ' er ikke dækket af et regnskabsår (' + r.regnskabsaarMangler.antal + ' datoer). Regnskabsår i e-conomic: ' + aarListe + '.', 'Opret de manglende regnskabsår i e-conomic, så de dækker perioden. Tryk derefter "Kontrollér igen".'));
-    else punkt('ok', 'Regnskabsår', aarListe);
+    else punkt('ok', 'Regnskabsår', aarListe + (r.periode ? ' <span class="small">(kontrolleret for perioden i trin 3: ' + r.kilde.poster + ' af ' + r.periode.posterIAlt + ' poster)</span>' : ''));
     // Konti
     const kontiStop = r.fund.filter(f => f.omraade === 'Konti');
     if (r.konti.mangler.length || kontiStop.length) {
       const tabel = r.konti.mangler.length ? '<table style="margin-top:6px"><tr><th>Uniconta</th><th>e-conomic</th><th>Navn</th><th>Moms</th></tr>' + r.konti.mangler.slice(0, 50).map(k => '<tr><td>' + esc(k.uniconta) + '</td><td>' + esc(k.economic) + (k.mappet ? ' <span class="small">(mappet)</span>' : '') + '</td><td>' + esc(k.navn) + '</td><td>' + esc(k.moms) + '</td></tr>').join('') + '</table>' : '';
-      punkt('err', 'Konti', pl(kontiStop.map(f => esc(f.tekst)).join(' '), 'Opret kontiene i e-conomic, eller skriv den e-conomic-konto, de skal bogføres på, i MappingKilde (fanen Konti, kolonnen EconomicKonto). Importfil til kontoplanen kommer i v0.5.1.', aabnKnap('mappingkilde', 'Åbn MappingKilde')) + tabel);
+      punkt('err', 'Konti', pl(kontiStop.map(f => esc(f.tekst)).join(' '), 'Opret kontiene i e-conomic, eller skriv den e-conomic-konto, de skal bogføres på, i MappingKilde (fanen Konti, kolonnen EconomicKonto). Importfil til kontoplanen laves med &quot;Kontrollér kunder, leverandører og betalingsbetingelser&quot; nedenfor.', aabnKnap('mappingkilde', 'Åbn MappingKilde')) + tabel);
     } else punkt('ok', 'Konti', 'Alle ' + r.kilde.kontiValgt + ' konti (heraf ' + r.kilde.kontiMedBevaegelse + ' med bevægelser) findes i e-conomic.');
     // Momskoder på nye konti (altid nødvendigt)
     const momsStop = r.fund.filter(f => f.omraade === 'Moms' && f.niveau === 'STOP');
