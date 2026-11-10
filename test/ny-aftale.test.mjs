@@ -59,3 +59,16 @@ test('opret ny kunde: opslag, oprettelse, dublet og fejl', async () => {
     new Function(t.split('<script>')[1].split('</script>')[0]);
   } finally { await new Promise(r => srv.close(r)); }
 });
+
+test('v0.9.6: /api/aftale/:nr/analyse kører alle tre dele og fortsætter ved fejl', async () => {
+  const { srv, base } = await server();
+  try {
+    const r = await post(base, '/api/aftale/2500001/analyse', {});
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    for (const k of ['mapping', 'kontrol', 'stamdata']) assert.ok(k in j, k);
+    assert.equal(typeof j.varighedSek, 'number');
+    // Uden Uniconta-input fejler delene hver for sig, men svaret kommer samlet
+    assert.equal(j.mapping.ok, false);
+  } finally { await new Promise(r => srv.close(r)); }
+});

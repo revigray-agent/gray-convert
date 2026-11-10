@@ -115,7 +115,7 @@ Programdata og standarder ligger i programmappen og i Git (B26).
 - **EconAgents hooks** bruges i stedet for kodeændringer: `historyOverride`, `exportWorkbook`, `confirmOverride`, `browserLauncher`, `runtime.credentials/confirm`.
 - Bilagsmotoren læser Windows-1252-CSV; finansposterne fra Totalbackup er UTF-8 → Convert laver en cp1252-kopi (B24).
 
-**Test:** `npm test` (= `node --test "test/**/*.test.mjs"`), 91 tests. Falsk e-conomic i testene (`test/hjaelp.mjs`), EconAgents anonymiserede fixtures i `test/fixtures`. Excel og Edge findes ikke på Linux; tests, der ville åbne Edge, springes over på Windows. UI afprøves med Playwright/Chromium mod falsk e-conomic.
+**Test:** `npm test` (= `node --test "test/**/*.test.mjs"`), 93 tests. Falsk e-conomic i testene (`test/hjaelp.mjs`), EconAgents anonymiserede fixtures i `test/fixtures`. Excel og Edge findes ikke på Linux; tests, der ville åbne Edge, springes over på Windows. UI afprøves med Playwright/Chromium mod falsk e-conomic.
 
 **Faldgruber, vi har mødt:**
 - Klient-JS i `views.mjs` ligger i template literals: skriv `\\n` for `\n` og `/\\n/g` for et regex – kontroller den genererede side (`new Function(script)` i test).

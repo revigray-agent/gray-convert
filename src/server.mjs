@@ -254,6 +254,23 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
         return json(res, 200, await kontrolStamdata(m[1], st, await hentEconomicStamdata(m[1]), { omfang: omfangFor(st, m[1]) }));
       }
+      // v0.9.6: Analyse – ét tryk kører hele forberedelsen uden at skrive i e-conomic:
+      // 1) MappingKilde udfyldes (kun tomme felter), 2) kontrol mod e-conomic (periode fra trin 3), 3) EconAgents dashboard:
+      // Dashboard.xlsx og CSV-importfiler til det, der mangler. En fejl i ét trin stopper ikke de næste.
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/analyse$/.exec(p))) {
+        await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        const omfang = omfangFor(st, m[1]);
+        let periode = null; try { const k = aktivKonvertering(st, m[1]); periode = k ? { fra: k.fra, til: k.til } : null; } catch {}
+        const fejl = e => ({ ok: false, fejl: String(e?.message || e).slice(0, 500) });
+        const start = Date.now();
+        let mapping; try { K.kopierMappingSkabelon(st, m[1]); mapping = await opretMappingKilde(m[1], st, { omfang }); } catch (e) { mapping = fejl(e); }
+        let kontrolR; try { kontrolR = await kontrol(m[1], st, { periode }); try { K.gemStatus(m[1], { firmanavn: kontrolR.firmanavn || null, kontrol: { status: kontrolR.status, fejl: kontrolR.fund.filter(f => f.niveau === 'STOP').length, bemaerkninger: kontrolR.fund.filter(f => f.niveau !== 'STOP').length, tid: kontrolR.kontrolleret } }); } catch {} } catch (e) { kontrolR = fejl(e); }
+        let stamdata; try { stamdata = await kontrolStamdata(m[1], st, await hentEconomicStamdata(m[1]), { omfang }); } catch (e) { stamdata = fejl(e); }
+        console.log(`${new Date().toLocaleString('da-DK')} Analyse af ${m[1]} (${s.navn}): MappingKilde ${mapping.ok ? 'ok' : 'fejl'}, kontrol ${kontrolR.status || 'fejl'}, importfiler ${stamdata.ok ? 'ok' : 'fejl'}`);
+        return json(res, 200, { mapping, kontrol: kontrolR, stamdata, omfang, varighedSek: Math.round((Date.now() - start) / 1000) });
+      }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/stamdata-seneste$/.exec(p))) {
         await laesJson(req);
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);

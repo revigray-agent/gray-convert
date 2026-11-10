@@ -52,7 +52,7 @@ test('e-conomics momskoder til valglisten', () => {
 test('siderne kan fortolkes og indeholder guidens trin', () => {
   const h = aftaleSide({ nr: '2471807', status: { token: true, harApp: true, harAgent: true }, kunde: { kundenr: '002', kundemappe: 'x', aftaleMappe: 'y', input: 'z', mappingKilde: true }, indst: { klientdataRod: 'O:' } });
   new Function(h.split('<script>')[1].split('</script>')[0]);
-  for (const t of ['Forbindelse til e-conomic', 'Kunde og Uniconta-input', 'Konvertering: periode og moms', 'MappingKilde og momskoder', 'Klar i e-conomic?', 'Prøvekonvertering', 'Import til kassekladde', 'Bilag til kassekladden', 'Værktøjer']) assert.ok(h.includes(t), t);
+  for (const t of ['Forbindelse til e-conomic', 'Kunde og Uniconta-input', 'Konvertering: periode og moms', 'Analyse: fejl og mangler', 'Prøvekonvertering', 'Import til kassekladde', 'Bilag til kassekladden', 'Værktøjer']) assert.ok(h.includes(t), t);
   const f = forside({ aftaler: ['2471807'], kundenr: { 2471807: '002' }, aftaleStatus: { 2471807: { firmanavn: 'TEST', kontrol: { status: 'STOP', fejl: 3, tid: '2026-11-06T14:00:00Z' } } }, status: {}, indst: {} });
   assert.ok(f.includes('3 skal rettes') && f.includes('TEST'));
   new Function(f.split('<script>')[1].split('</script>')[0]);
@@ -69,4 +69,14 @@ test('siderne kan fortolkes og indeholder guidens trin', () => {
   assert.ok(g.includes('<th data-s="0" class="srt">Kundenr.</th><th data-s="1" class="srt">Aftalenr.</th>'));
   assert.ok(g.includes('id="stopConvert"'));
   new Function(g.split('<script>')[1].split('</script>')[0]);
+});
+
+test('v0.9.6: analysen er ét trin med knap, og den gamle MappingKilde- og "Klar i e-conomic"-opdeling er væk', () => {
+  const h = aftaleSide({ nr: '2471807', status: { token: true, harApp: true, harAgent: true }, kunde: { kundenr: '002', kundemappe: 'x', aftaleMappe: 'y', input: 'z', mappingKilde: false }, indst: { klientdataRod: 'O:' } });
+  const sc = h.split('<script>')[1].split('</script>')[0];
+  new Function(sc);
+  assert.ok(!h.includes('id="t3"'), 'trin 3 (MappingKilde) er slået sammen med analysen');
+  assert.ok(sc.includes("'/api/aftale/' + NR + '/analyse'"));
+  assert.match(h, /<span class="nr">4<\/span><b>Analyse: fejl og mangler/);
+  assert.match(h, /<span class="nr">7<\/span><b>Bilag til kassekladden/);
 });
