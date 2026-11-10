@@ -54,8 +54,9 @@ test('stamdata ved Kun finans: kunder og leverandører markeres som ikke relevan
   process.env.GRAY_CONVERT_TEST_EKSPORT = '1';
   const st = kunde('k3');
   const tomEco = { ecoAccounts: [], ecoYears: [], journals: [{ journalNumber: 8, name: 'EconAgent' }], customers: [], suppliers: [], customerGroups: [], supplierGroups: [], economicPaymentTerms: [], economicVatAccounts: [] };
-  const r = await kontrolStamdata(A, st, tomEco, { vaelgInput, omfang: 'finance' });
+  const r = await kontrolStamdata(A, st, tomEco, { vaelgInput, omfang: 'finance', periode: { fra: '2026-01-01', til: '2026-12-31' } });
   assert.equal(r.ok, true, r.fejl);
   assert.deepEqual([r.omfang, r.sider], ['finance', []]);
+  assert.deepEqual(r.periode, { fra: '2026-01-01', til: '2026-12-31' }, 'v0.9.7: perioden fra trin 3 bruges');
   delete process.env.GRAY_CONVERT_TEST_EKSPORT;
 });

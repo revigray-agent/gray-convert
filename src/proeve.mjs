@@ -177,7 +177,7 @@ export async function proevekonvertering(aftale, stier, valg = {}, { vaelgInput 
 // Resultat: Dashboard.xlsx og EconAgents importfiler i kundens output\Stamdata til e-conomic. Tidligere indhold i den mappe
 // flyttes til work\arkiv\stamdata-<tid> (intet slettes). Der skrives intet til e-conomic, og MappingKilde/ImportHistorik er urørte.
 export const STAMDATA_MAPPE = 'Stamdata til e-conomic';
-export async function kontrolStamdata(aftale, stier, economic, { vaelgInput = selectInputFiles, excelMinutter = 15, omfang = 'full' } = {}) {
+export async function kontrolStamdata(aftale, stier, economic, { vaelgInput = selectInputFiles, excelMinutter = 15, omfang = 'full', periode = null } = {}) {
   aftale = String(aftale);
   startKoersel(aftale, 'en kontrol af stamdata');
   const start = Date.now();
@@ -191,12 +191,12 @@ export async function kontrolStamdata(aftale, stier, economic, { vaelgInput = se
     const jobFil = path.join(sandkasse, 'job.json');
     fs.writeFileSync(jobFil, JSON.stringify({ tilstand: 'stamdata', sandkasse, csvPath: filer.csvPath, backupZip: filer.backupZipPath, economicFil: ecoFil, kladdenavn: IMPORT.kladdenavn, excelMinutter }, null, 2), 'utf8');
     const logFil = path.join(sandkasse, 'koersel.log');
-    const kode = await koer(jobFil, motorEnv(aftale, { ECONAGENT_IMPORT_SCOPE: omfang, ECONAGENT_VAT_MODE: 'net', ECONAGENT_DATE_FROM: '', ECONAGENT_DATE_TO: '' }), logFil);
+    const kode = await koer(jobFil, motorEnv(aftale, { ECONAGENT_IMPORT_SCOPE: omfang, ECONAGENT_VAT_MODE: 'net', ECONAGENT_DATE_FROM: periode?.fra || '', ECONAGENT_DATE_TO: periode?.til || '' }) /* v0.9.7: perioden fra trin 3 */, logFil);
     const resultatFil = path.join(sandkasse, 'resultat.json');
     const r = fs.existsSync(resultatFil) ? JSON.parse(fs.readFileSync(resultatFil, 'utf8')) : { ok: false, fejl: `Motoren stoppede uden resultat (kode ${kode}). Se ${logFil}` };
     const uroert = digest(originaler.mapping) === foer.mapping && digest(originaler.historik) === foer.historik;
     // v0.9.3: omfanget følger resultatet, så siden kan vise kunder/leverandører som "ikke relevant" ved Kun finans
-    const samlet = { ...r, korsel, mappe: sandkasse, log: logFil, filer: [], uroert, varighedSek: 0, omfang, sider: SCOPES[omfang]?.sides || [] };
+    const samlet = { ...r, korsel, mappe: sandkasse, log: logFil, filer: [], uroert, varighedSek: 0, omfang, sider: SCOPES[omfang]?.sides || [], periode: periode && (periode.fra || periode.til) ? periode : null };
     if (r.ok) {
       const maal = path.join(stier.output, STAMDATA_MAPPE);
       if (fs.existsSync(maal) && fs.readdirSync(maal).length) {

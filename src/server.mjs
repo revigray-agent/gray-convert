@@ -73,6 +73,8 @@ function kundeInfo(nr) {
 }
 
 // v0.9.3: omfanget i den aktive konvertering (trin 3); uden konvertering: fuld som hidtil
+// v0.9.7: perioden i den aktive konvertering (fra/til i samme format som prøvekonverteringen)
+function periodeFor(st, nr) { try { const k = aktivKonvertering(st, nr); return k ? { fra: k.fra || '', til: k.til || '' } : null; } catch { return null; } }
 function omfangFor(st, nr) { try { return aktivKonvertering(st, nr)?.omfang || 'full'; } catch { return 'full'; } }
 
 export function lavServer({ port, stop = () => process.exit(0), igang = igangNu, kraevLogin = true, loginTimeout = 5000 }) {
@@ -252,7 +254,7 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         await laesJson(req);
         const st = K.stierForAftale(m[1], I.hent().klientdataRod);
         if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
-        return json(res, 200, await kontrolStamdata(m[1], st, await hentEconomicStamdata(m[1]), { omfang: omfangFor(st, m[1]) }));
+        return json(res, 200, await kontrolStamdata(m[1], st, await hentEconomicStamdata(m[1]), { omfang: omfangFor(st, m[1]), periode: periodeFor(st, m[1]) }));
       }
       // v0.9.6: Analyse – ét tryk kører hele forberedelsen uden at skrive i e-conomic:
       // 1) MappingKilde udfyldes (kun tomme felter), 2) kontrol mod e-conomic (periode fra trin 3), 3) EconAgents dashboard:
@@ -267,7 +269,7 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         const start = Date.now();
         let mapping; try { K.kopierMappingSkabelon(st, m[1]); mapping = await opretMappingKilde(m[1], st, { omfang }); } catch (e) { mapping = fejl(e); }
         let kontrolR; try { kontrolR = await kontrol(m[1], st, { periode }); try { K.gemStatus(m[1], { firmanavn: kontrolR.firmanavn || null, kontrol: { status: kontrolR.status, fejl: kontrolR.fund.filter(f => f.niveau === 'STOP').length, bemaerkninger: kontrolR.fund.filter(f => f.niveau !== 'STOP').length, tid: kontrolR.kontrolleret } }); } catch {} } catch (e) { kontrolR = fejl(e); }
-        let stamdata; try { stamdata = await kontrolStamdata(m[1], st, await hentEconomicStamdata(m[1]), { omfang }); } catch (e) { stamdata = fejl(e); }
+        let stamdata; try { stamdata = await kontrolStamdata(m[1], st, await hentEconomicStamdata(m[1]), { omfang, periode }); } catch (e) { stamdata = fejl(e); }
         console.log(`${new Date().toLocaleString('da-DK')} Analyse af ${m[1]} (${s.navn}): MappingKilde ${mapping.ok ? 'ok' : 'fejl'}, kontrol ${kontrolR.status || 'fejl'}, importfiler ${stamdata.ok ? 'ok' : 'fejl'}`);
         return json(res, 200, { mapping, kontrol: kontrolR, stamdata, omfang, varighedSek: Math.round((Date.now() - start) / 1000) });
       }

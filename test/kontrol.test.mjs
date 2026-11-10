@@ -128,3 +128,20 @@ test('brutto kræver valgt EconomicVærdi, også når koden findes i e-conomic (
   assert.match(r.fund.find(f => f.omraade === 'Moms (brutto)').tekst, /EUv \(FINDESIKKE findes ikke i e-conomic\), U\./);
   fs.rmSync(fil);
 });
+
+test('v0.9.7: primoposteringer (bogføringsnr. 0) kræver ingen konti – som motoren', async () => {
+  fs.mkdirSync(path.join(klient, '226 Primo ApS'), { recursive: true });
+  const st2 = K.gemKundenr('2465931', '226', klient);
+  H.gem('aftale-2465931', 'grant-2465931-abcdefghijklmnopqrstuvwxyz');
+  const glP = (dato, konto, beloeb, bilag, bogf) => `${dato};;${konto};K${konto};Status;Finans;;${bilag};1;;${bogf};${beloeb};T;;0;0;0;2025;;;;DKK;;0;;`;
+  await lavZip(path.join(st2.input, 'Uniconta Backup.zip'), {
+    'CompanyClient.csv': 'PrimaryKeyId;CompanyName\n1;Primo ApS\n',
+    'GLTransClient.csv': [GL, glP('01-01-25', '9681', '-10,00', '0', '0'), glP('01-01-25', '5600', '10,00', '0', '0'), glP('02-01-25', '1000', '-100,00', '1', '1'), glP('02-01-25', '5600', '100,00', '1', '1')].join('\n') + '\n',
+    'GLAccountClient.csv': 'Account;Name;AccountType;Vat;Sum\n1000;Salg;Indtægt;;\n5600;Bank;Bank;;\n9681;Skyldig moms primo året;Status;;\n',
+    'CreditorGroupClient.csv': 'Group;SummeryAccount\n', 'DebtorGroupClient.csv': 'Group;SummeryAccount\n',
+  });
+  const r = await kontrol('2465931', st2, { api: eco({ konti: ['1000', '5600'] }), periode: { fra: '2025-01-01', til: '2025-12-31' } });
+  assert.equal(r.primoUdeladt, 2);
+  assert.ok(!r.fund.some(f => f.omraade === 'Konti'), JSON.stringify(r.fund));
+  assert.equal(r.kilde.poster, 2);
+});

@@ -96,7 +96,10 @@ export async function kontrol(aftale, stier, { api, periode = null } = {}) {
   // v0.9.4: kun posteringer i den valgte periode (trin 3) – som motoren (makeFinanceRows med fra/til).
   // Regnskabsår, konti med bevægelser og momskoder på linjerne kontrolleres derfor kun for perioden. Linjer uden gyldig dato tælles med.
   const pFra = clean(periode?.fra), pTil = clean(periode?.til);
-  const finans = (pFra || pTil) ? alle.filter(r => { const d = isoDato(r['Dato']); return !d || ((!pFra || d >= pFra) && (!pTil || d <= pTil)); }) : alle;
+  const iPeriode = (pFra || pTil) ? alle.filter(r => { const d = isoDato(r['Dato']); return !d || ((!pFra || d >= pFra) && (!pTil || d <= pTil)); }) : alle;
+  // v0.9.7: primoposteringer (Bogføringsnummer 0) importeres ikke af motoren (reskontro-converter, conversion-dashboard) og kræver derfor ingen konti
+  const finans = iPeriode.filter(r => clean(r['Bogføringsnummer']) !== '0');
+  const primo = iPeriode.length - finans.length;
   const kontoplan = kildeKontoplan(valg.backupZipPath, stier.work);
   const mapping = laesMappinger(mappingFil(stier, aftale));
 
@@ -155,7 +158,7 @@ export async function kontrol(aftale, stier, { api, periode = null } = {}) {
   const status = fund.some(f => f.niveau === 'STOP') ? 'STOP' : fund.length ? 'KONTROLLER' : 'KLAR';
   const resultat = {
     aftale: String(aftale), firmanavn: clean(self.company?.name), status, fund,
-    periode: (pFra || pTil) ? { fra: pFra || null, til: pTil || null, posterIAlt: alle.length } : null,
+    periode: (pFra || pTil) ? { fra: pFra || null, til: pTil || null, posterIAlt: alle.length } : null, primoUdeladt: primo,
     kilde: { totalbackup: path.basename(valg.backupZipPath), poster: finans.length, kontiMedBevaegelse: valgte.active.length, kontiValgt: valgte.selected.length },
     mappingKilde: mapping.fil ? { fil: path.basename(mapping.fil), konti: mapping.accounts.size, moms: mapping.vats.size } : null,
     konti: { economic: accounts.length, mangler: manglendeKonti },

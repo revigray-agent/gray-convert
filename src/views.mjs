@@ -449,7 +449,7 @@ async function trin4(fast) {
     // Regnskabsår
     const aarListe = r.regnskabsaar.length ? r.regnskabsaar.map(y => esc(y.navn) + ' (' + esc(y.fra) + ' – ' + esc(y.til) + ')').join(', ') : 'ingen';
     if (r.regnskabsaarMangler) punkt('err', 'Regnskabsår', pl('Bogføringsdatoer fra ' + esc(r.regnskabsaarMangler.fra) + ' til ' + esc(r.regnskabsaarMangler.til) + ' er ikke dækket af et regnskabsår (' + r.regnskabsaarMangler.antal + ' datoer). Regnskabsår i e-conomic: ' + aarListe + '.', 'Opret de manglende regnskabsår i e-conomic, så de dækker perioden. Tryk derefter "Kontrollér igen".'));
-    else punkt('ok', 'Regnskabsår', aarListe + (r.periode ? ' <span class="small">(kontrolleret for perioden i trin 3: ' + r.kilde.poster + ' af ' + r.periode.posterIAlt + ' poster)</span>' : ''));
+    else punkt('ok', 'Regnskabsår', aarListe + (r.periode ? ' <span class="small">(kontrolleret for perioden i trin 3: ' + r.kilde.poster + ' af ' + r.periode.posterIAlt + ' poster' + (r.primoUdeladt ? '; ' + r.primoUdeladt + ' primoposteringer (bogføringsnr. 0) springes over som i motoren' : '') + ')</span>' : r.primoUdeladt ? ' <span class="small">(' + r.primoUdeladt + ' primoposteringer (bogføringsnr. 0) springes over som i motoren)</span>' : ''));
     // Konti
     const kontiStop = r.fund.filter(f => f.omraade === 'Konti');
     if (r.konti.mangler.length || kontiStop.length) {
