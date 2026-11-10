@@ -77,15 +77,17 @@ try {
   const hent = sti => getCollection({ baseUrl, path: sti, ...api });
   const [ecoAccounts, ecoYears, journals, customers, suppliers, customerGroups, supplierGroups, economicPaymentTerms, economicVatAccounts] = await Promise.all(['/accounts', '/accounting-years', '/journals', '/customers', '/suppliers', '/customer-groups', '/supplier-groups', '/payment-terms', '/vat-accounts'].map(hent));
   const sm = conversion.sourceMasterdata;
-  const dashboard = writeConversionDashboard({ root, agreement: aftale, csvPath: job.csvPath, conversion, ecoAccounts, ecoYears, journals, customers, suppliers, customerGroups, supplierGroups, economicPaymentTerms, economicVatAccounts, sourceAccountMasterRows: sm.accounts, sourcePaymentTerms: sm.paymentTerms, targetJournalName: job.kladdenavn, savedPaymentMappings: loadPaymentMappings(root, aftale), savedAccountMappings: loadAccountMappings(root, aftale), sourceCompany: conversion.sourceCompany, exportWorkbook: (_j, tmp) => fs.writeFileSync(tmp, Buffer.alloc(2048, 32)) });
-  const blokeringer = [...dashboard.blockers];
+  // v0.9.8: forskudte regnskabsår – dashboardet får de kalenderår, der er dækket af e-conomics regnskabsår (se regnskabsaar.mjs)
+  const RA = await import('./regnskabsaar.mjs');
+  const aarDaekket = RA.daekkedeKalenderaar(conversion.rows, ecoYears);
+  const dashboard = writeConversionDashboard({ root, agreement: aftale, csvPath: job.csvPath, conversion, ecoAccounts, ecoYears: aarDaekket, journals, customers, suppliers, customerGroups, supplierGroups, economicPaymentTerms, economicVatAccounts, sourceAccountMasterRows: sm.accounts, sourcePaymentTerms: sm.paymentTerms, targetJournalName: job.kladdenavn, savedPaymentMappings: loadPaymentMappings(root, aftale), savedAccountMappings: loadAccountMappings(root, aftale), sourceCompany: conversion.sourceCompany, exportWorkbook: (_j, tmp) => fs.writeFileSync(tmp, Buffer.alloc(2048, 32)) });
+  const blokeringer = dashboard.blockers.filter(b => !/^regnskabsår mangler:/i.test(b)); // v0.9.8: erstattes af datobaseret tekst nedenfor
   if (vatMode === 'gross') { const v = validateGrossVatTargets({ vatPlan: s.vatPlan, economicVatAccounts, ecoAccounts, rows: conversion.rows }); blokeringer.push(...v.blockers); }
   const ecoAcc = new Set(ecoAccounts.map(a => String(a.accountNumber)));
   const manglerKonti = (s.financeAccounts || []).filter(a => !ecoAcc.has(String(a)));
   if (manglerKonti.length) blokeringer.push(`${manglerKonti.length} finanskonti mangler i e-conomic: ${manglerKonti.slice(0, 30).join(', ')}`);
-  const aarSet = new Set(ecoYears.map(y => Number(y.year)));
-  const manglerAar = (s.years || []).filter(y => !aarSet.has(Number(y)));
-  if (manglerAar.length) blokeringer.push(`Regnskabsår mangler: ${manglerAar.join(', ')}.`);
+  const aarTekst = RA.aarTekst(conversion.rows, ecoYears);
+  if (aarTekst) blokeringer.push(aarTekst);
   const groupAccountMap = (rows, f) => new Map(rows.map(r => [String(r[f] ?? ''), String(r.account?.accountNumber ?? '')]));
   const cG = groupAccountMap(customerGroups, 'customerGroupNumber'), sG = groupAccountMap(supplierGroups, 'supplierGroupNumber');
   const kunder = new Map(customers.map(x => [String(x.customerNumber), x])), lev = new Map(suppliers.map(x => [String(x.supplierNumber), x]));

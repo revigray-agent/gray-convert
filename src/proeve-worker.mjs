@@ -55,7 +55,8 @@ if (job.tilstand === 'stamdata') {
       const r = cp.spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(root, 'UnicontaImport', 'Export-PreviewWorkbook.ps1'), '-JsonPath', jsonPath, '-OutputPath', temporary], { encoding: 'utf8', windowsHide: true });
       if (r.error || r.status !== 0) throw new Error(`Dashboard kunne ikke oprettes: ${String(r.stderr || r.stdout || r.error?.message).trim()}`);
     };
-    const result = writeConversionDashboard({ root, agreement: aftale, csvPath: job.csvPath, conversion, ...eco, sourceAccountMasterRows: sm.accounts, sourcePaymentTerms: sm.paymentTerms, targetJournalName: job.kladdenavn, savedPaymentMappings: loadPaymentMappings(root, aftale), savedAccountMappings: loadAccountMappings(root, aftale), historyCheck, sourceCompany: conversion.sourceCompany, exportWorkbook });
+    const { daekkedeKalenderaar } = await import('./regnskabsaar.mjs'); // v0.9.8: forskudte regnskabsår
+    const result = writeConversionDashboard({ root, agreement: aftale, csvPath: job.csvPath, conversion, ...eco, ecoYears: daekkedeKalenderaar(conversion.rows, eco.ecoYears), sourceAccountMasterRows: sm.accounts, sourcePaymentTerms: sm.paymentTerms, targetJournalName: job.kladdenavn, savedPaymentMappings: loadPaymentMappings(root, aftale), savedAccountMappings: loadAccountMappings(root, aftale), historyCheck, sourceCompany: conversion.sourceCompany, exportWorkbook });
     const spec = JSON.parse(fs.readFileSync(specFil, 'utf8'));
     const ark = navn => { const sh = spec.sheets.find(x => x.name === navn); return sh ? sh.rows.map(r => Object.fromEntries(sh.headers.map((h, i) => [h, r[i]]))) : []; };
     const vaelg = (rows, felter) => rows.slice(0, 100).map(r => Object.fromEntries(felter.map(f => [f, r[f] ?? ''])));

@@ -55,7 +55,7 @@ test('forbered: mangler i e-conomic blokerer, og intet skrives hos kunden', asyn
 });
 
 test('forbered: klar, når alt findes; kladde med indhold blokerer', async () => {
-  samlinger = { '/accounts': [...konti].map(k => ({ accountNumber: Number(k) })), '/accounting-years': [{ year: '2025' }, { year: '2026' }], '/journals': [{ journalNumber: 4, name: 'EconAgent' }], '/journals/4/entries': [] };
+  samlinger = { '/accounts': [...konti].map(k => ({ accountNumber: Number(k) })), '/accounting-years': [{ year: '2025', fromDate: '2025-01-01', toDate: '2025-12-31' }, { year: '2026', fromDate: '2026-01-01', toDate: '2026-12-31' }], '/journals': [{ journalNumber: 4, name: 'EconAgent' }], '/journals/4/entries': [] };
   const st = kunde('k2');
   const r = await forberedImport(A, st, valg, hemmelig, ekstra, { vaelgInput });
   assert.equal(r.klar, true, JSON.stringify(r.blokeringer));
@@ -67,8 +67,21 @@ test('forbered: klar, når alt findes; kladde med indhold blokerer', async () =>
   assert.ok(r2.blokeringer.some(b => /ikke tom/.test(b)));
 });
 
+test('v0.9.8: forskudte regnskabsår (2024/2025 …) godkendes; en dato uden regnskabsår blokerer med datoerne', async () => {
+  const skaev = [['2024/2025', '2024-07-01', '2025-06-30'], ['2025/2026', '2025-07-01', '2026-06-30'], ['2026/2027', '2026-07-01', '2027-06-30']].map(([year, fromDate, toDate]) => ({ year, fromDate, toDate }));
+  samlinger = { '/accounts': [...konti].map(k => ({ accountNumber: Number(k) })), '/accounting-years': skaev, '/journals': [{ journalNumber: 4, name: 'EconAgent' }], '/journals/4/entries': [] };
+  const st = kunde('k2b');
+  const r = await forberedImport(A, st, valg, hemmelig, ekstra, { vaelgInput });
+  assert.equal(r.klar, true, JSON.stringify(r.blokeringer));
+  samlinger['/accounting-years'] = skaev.slice(0, 2);
+  const r2 = await forberedImport(A, st, valg, hemmelig, ekstra, { vaelgInput });
+  assert.equal(r2.klar, false);
+  assert.ok(r2.blokeringer.some(b => /^Regnskabsår mangler i e-conomic for \d+ bogføringsdato(er)? \(2026-07-/.test(b)), JSON.stringify(r2.blokeringer));
+  assert.ok(!r2.blokeringer.some(b => /2024|2025/.test(b) && /regnskabsår/i.test(b) && !/2026-07/.test(b)), 'dækkede år meldes ikke');
+});
+
 test('import: kræver bekræftelse og plan; fejl i browserdelen efterlader "påbegyndt" i ImportHistorik', async () => {
-  samlinger = { '/accounts': [...konti].map(k => ({ accountNumber: Number(k) })), '/accounting-years': [{ year: '2025' }, { year: '2026' }], '/journals': [{ journalNumber: 4, name: 'EconAgent' }], '/journals/4/entries': [] };
+  samlinger = { '/accounts': [...konti].map(k => ({ accountNumber: Number(k) })), '/accounting-years': [{ year: '2025', fromDate: '2025-01-01', toDate: '2025-12-31' }, { year: '2026', fromDate: '2026-01-01', toDate: '2026-12-31' }], '/journals': [{ journalNumber: 4, name: 'EconAgent' }], '/journals/4/entries': [] };
   const st = kunde('k3');
   const f = await forberedImport(A, st, valg, hemmelig, ekstra, { vaelgInput });
   assert.equal(f.klar, true);
