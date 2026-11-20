@@ -21,6 +21,9 @@ const planAf = (aftale, rows) => crypto.createHash('sha256').update(JSON.stringi
 
 const { aktiverVagt } = await import('./excel-vagt.mjs');
 aktiverVagt({ log: t => console.log(t) });
+// v0.10.1: omdøbning med genforsøg ved låste filer (EPERM/EBUSY) – se omdoeb-vagt.mjs
+const { aktiverOmdoebVagt } = await import('./omdoeb-vagt.mjs');
+aktiverOmdoebVagt({ log: t => console.log(t) });
 
 let plan = null, klar = 0, afvist = false;
 try {
