@@ -68,3 +68,16 @@ test('privat, overtag, skjul og slet', async () => {
     assert.match(await (await c.get('/', jesper)).text(), /data-nr="2500001" data-skjult="0"/);
   } finally { await c.luk(); await g.luk(); }
 });
+
+test('v0.10.0: visningsnavn i oversigten; tomt navn = e-conomics navn', async () => {
+  const K2 = await import('../src/kunde.mjs');
+  K2.gemStatus('2500002', { firmanavn: 'Kims Gulvbelægning ApS' });
+  assert.equal(K2.gemVisningsnavn('2500002', '  Kims  Gulv '), 'Kims Gulv');
+  const { forside } = await import('../src/views.mjs');
+  const st = K2.alleStatus();
+  let h = forside({ aftaler: ['2500002'], tokens: ['2500002'], kundenr: {}, aftaleStatus: st, status: {}, indst: {} });
+  assert.match(h, /Kims Gulv<br><span class="small" title="Navn i e-conomic">e-conomic: Kims Gulvbelægning ApS/);
+  assert.equal(K2.gemVisningsnavn('2500002', ''), '');
+  h = forside({ aftaler: ['2500002'], tokens: ['2500002'], kundenr: {}, aftaleStatus: K2.alleStatus(), status: {}, indst: {} });
+  assert.match(h, /<td>Kims Gulvbelægning ApS<\/td>/);
+});

@@ -182,6 +182,11 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         console.log(`${new Date().toLocaleString('da-DK')} Aftale ${m[1]} fjernet fra listen af ${s.navn} (kundens data er urørt)`);
         return json(res, 200, { ok: true });
       }
+      // v0.10.0: Ret kunde i oversigten – visningsnavn (kundenummer bruger /kunde som i trin 2)
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/visningsnavn$/.exec(p))) {
+        const b = await laesJson(req);
+        return json(res, 200, { visningsnavn: K.gemVisningsnavn(m[1], b.navn) });
+      }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/kunde$/.exec(p))) {
         const b = await laesJson(req);
         const r = K.gemKundenr(m[1], b.kundenr, I.hent().klientdataRod);

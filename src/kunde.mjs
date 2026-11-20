@@ -64,6 +64,15 @@ export function maaSe(aftale, bruger) {
   return !s.privat || Boolean(bruger?.admin) || sammeBruger(s.ejer, bruger?.navn);
 }
 export function erFjernet(aftale) { return synlighed(aftale).fjernet; }
+// v0.10.0: eget visningsnavn i oversigten (tomt = e-conomics firmanavn)
+export function gemVisningsnavn(aftale, navn) {
+  aftaleNavn(aftale);
+  const v = String(navn ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const d = laesData(), a = d.aftaler[String(aftale)] || {};
+  if (v) a.visningsnavn = v; else delete a.visningsnavn;
+  d.aftaler[String(aftale)] = a; skrivData(d);
+  return a.visningsnavn || '';
+}
 export function saetSynlighed(aftale, felt, v, bruger) {
   aftaleNavn(aftale);
   const d = laesData(), a = d.aftaler[String(aftale)] || {};

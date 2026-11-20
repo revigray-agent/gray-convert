@@ -62,7 +62,7 @@ function besked(el, tekst, slags){ el.innerHTML = tekst ? '<div class="msg ' + (
 export function layout(titel, indhold, script = '') {
   return `<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(titel)} – ${NAVN}</title><link rel="icon" href="/static/ikon.ico"><style>${CSS}</style></head><body>
-<header><b>${NAVN} <span class="ver">v${VERSION}</span></b><a href="/">Aftaler</a><span class="small" style="margin-left:auto;color:#fff;opacity:.75">Import kun efter din bekræftelse – der bogføres aldrig</span><!--bruger--></header>
+<header><b>${NAVN} <span class="ver">v${VERSION}</span></b><a href="/">Kunder</a><span class="small" style="margin-left:auto;color:#fff;opacity:.75">Import kun efter din bekræftelse – der bogføres aldrig</span><!--bruger--></header>
 <main>${indhold}</main><script>${KLIENT}
 // v0.9.0: Log ud
 document.getElementById('logud')?.addEventListener('click', async e => { e.preventDefault(); try { await api('/api/logud', {}); } catch {} location.href = '/login'; });
@@ -90,24 +90,29 @@ export function forside({ aftaler, kundenr = {}, aftaleStatus = {}, konv = {}, t
   const sortV = nr => konv[nr]?.tid || aftaleStatus[nr]?.kontrol?.tid || '';
   // v0.9.5: Åbn · Gør privat/🔒 Privat · Overtag (admin) · Skjul/Vis · Slet (admin, kun skjulte) – som GRAY Rapport
   const sy = nr => aftaleStatus[nr] || {};
+  // v0.10.0: eget visningsnavn; e-conomics firmanavn vises småt, hvis det afviger
+  const navnCelle = nr => { const a = sy(nr), eco = a.firmanavn || '', vis = a.visningsnavn || '';
+    if (!harToken.has(String(nr)) && !vis) return '<span class="small">afventer token – åbn aftalen og tryk "Hent token"</span>';
+    if (!vis) return esc(eco);
+    return esc(vis) + (eco && eco !== vis ? '<br><span class="small" title="Navn i e-conomic">e-conomic: ' + esc(eco) + '</span>' : ''); };
   const egen = nr => String(sy(nr).ejer || '').toLowerCase() === String(bruger?.navn || '').toLowerCase();
   const knapper = nr => { const a = sy(nr);
-    return `<a class="btn" href="/aftale/${esc(nr)}">Åbn</a> <button type="button" class="sec priv" style="width:98px;padding-left:0;padding-right:0;text-align:center" data-v="${a.privat ? 0 : 1}" title="${a.privat ? `Privat – ejer: ${esc(a.ejer || 'ingen')}. Klik for at gøre åben.` : 'Gør privat, så kun du og administrator kan se den'}">${a.privat ? '🔒 Privat' : 'Gør privat'}</button>` +
+    return `<a class="btn" href="/aftale/${esc(nr)}">Åbn</a> <button type="button" class="sec ret" data-kundenr="${esc(kundenr[nr] || '')}" data-navn="${esc(a.visningsnavn || '')}" data-eco="${esc(a.firmanavn || '')}">Ret</button> <button type="button" class="sec priv" style="width:98px;padding-left:0;padding-right:0;text-align:center" data-v="${a.privat ? 0 : 1}" title="${a.privat ? `Privat – ejer: ${esc(a.ejer || 'ingen')}. Klik for at gøre åben.` : 'Gør privat, så kun du og administrator kan se den'}">${a.privat ? '🔒 Privat' : 'Gør privat'}</button>` +
       (a.privat && admin && !egen(nr) ? ` <button type="button" class="sec overtag" title="Ejer: ${esc(a.ejer || 'ingen')}">Overtag</button>` : '') +
       ` <button type="button" class="sec skjul" style="width:60px;padding-left:0;padding-right:0;text-align:center" title="${a.skjult ? 'Vis i listen igen' : 'Skjul i listen (slettes ikke)'}">${a.skjult ? 'Vis' : 'Skjul'}</button>` +
       (a.skjult && admin ? ` <button type="button" class="sec sletr" data-nr="${esc(kundenr[nr] || '')}" title="Fjern aftalen fra listen. Kundens data røres ikke.">Slet</button>` : ''); };
-  const rows = aftaler.map(nr => `<tr data-nr="${esc(nr)}" data-skjult="${sy(nr).skjult ? 1 : 0}" class="${sy(nr).skjult ? 'skj' : ''}"><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">–</span>'}</td><td>${esc(nr)}</td><td>${harToken.has(String(nr)) ? esc(aftaleStatus[nr]?.firmanavn || '') : '<span class="small">afventer token – åbn aftalen og tryk "Hent token"</span>'}</td><td data-v="${esc(sortV(nr))}">${stTekst(nr)}</td><td style="text-align:right;white-space:nowrap">${knapper(nr)}</td></tr>`).join('');
+  const rows = aftaler.map(nr => `<tr data-nr="${esc(nr)}" data-skjult="${sy(nr).skjult ? 1 : 0}" class="${sy(nr).skjult ? 'skj' : ''}"><td>${kundenr[nr] ? esc(kundenr[nr]) : '<span class="small">–</span>'}</td><td>${esc(nr)}</td><td>${navnCelle(nr)}</td><td data-v="${esc(sortV(nr))}">${stTekst(nr)}</td><td style="text-align:right;white-space:nowrap">${knapper(nr)}</td></tr>`).join('');
   const s = (b, ja, nej) => b ? `<span class="ok">${ja}</span>` : `<span class="err">${nej}</span>`;
   const advarsler = [];
   if (!status.harApp || !status.harAgent) advarsler.push(`<b>Adgangen til e-conomic er ikke sat op</b> (${!status.harApp ? 'AppSecretToken' : ''}${!status.harApp && !status.harAgent ? ' og ' : ''}${!status.harAgent ? 'agentens login' : ''} mangler). <button type="button" class="sec" data-dlg="dlgAdgang">Adgang til e-conomic</button>`);
   if (!String(indst.klientdataRod || '').trim()) advarsler.push('<b>Klientdata-mappen er ikke angivet.</b> <button type="button" class="sec" data-dlg="dlgIndst">⚙ Programindstillinger</button>');
-  return layout('Aftaler', `<img src="/static/logo.png" alt="GRAY Finans" style="float:right;height:54px;margin:2px 0 6px 16px"><h1>Aftaler</h1><p class="sub">Søg på kundenr., aftalenr. eller firma. – Enter åbner, når der kun er ét hit. Et nyt aftalenummer åbnes også med Enter. Klik på en overskrift for at sortere.</p>
+  return layout('Kunder', `<img src="/static/logo.png" alt="GRAY Finans" style="float:right;height:54px;margin:2px 0 6px 16px"><h1>Kunder</h1><p class="sub">Én række pr. e-conomic-aftale. Søg på kundenr., aftalenr. eller navn. – Enter åbner, når der kun er ét hit. Et nyt aftalenummer åbnes også med Enter. Klik på en overskrift for at sortere.</p>
 ${advarsler.map(a => `<div class="pl gul" style="margin-bottom:10px">${a}</div>`).join('')}
 <div class="panel"><div class="row" style="margin-bottom:10px"><input type="text" id="sog" placeholder="Søg, eller skriv et aftalenummer …" autofocus style="max-width:340px"><label><input type="checkbox" id="visSkjulte"> Vis skjulte</label><span id="antal" class="small"></span>
 <span style="margin-left:auto" class="row"><button type="button" class="sec" data-dlg="dlgAdgang">Adgang til e-conomic</button><button type="button" class="sec" data-dlg="dlgIndst">⚙ Programindstillinger</button></span></div>
 <div id="sogMsg"></div>
-<table id="liste"><colgroup><col style="width:100px"><col style="width:110px"><col><col style="width:430px"><col style="width:330px"></colgroup>
-<thead><tr><th data-s="0" class="srt">Kundenr.</th><th data-s="1" class="srt">Aftalenr.</th><th data-s="2" class="srt">Firma</th><th data-s="3" class="srt">Status</th><th></th></tr></thead>
+<table id="liste"><colgroup><col style="width:100px"><col style="width:110px"><col><col style="width:400px"><col style="width:380px"></colgroup>
+<thead><tr><th data-s="0" class="srt">Kundenr.</th><th data-s="1" class="srt">e-conomic-aftale</th><th data-s="2" class="srt">Navn</th><th data-s="3" class="srt">Status</th><th></th></tr></thead>
 <tbody>${rows || '<tr><td colspan="5" class="small">Ingen aftaler endnu. Opret en ny kunde nedenfor, eller hent adgangen fra EconAgent under "Adgang til e-conomic".</td></tr>'}</tbody></table></div>
 <div class="panel" style="margin-top:14px"><h2 style="margin:0 0 4px">Opret ny kunde</h2>
 <p class="small" style="margin:0 0 10px">Kundemappen "&lt;kundenr&gt; &lt;navn&gt;" skal findes i klientdata-mappen. Convert opretter kun &lt;kundemappe&gt;\\GFinans\\&lt;aftalenummer&gt; med input, output og work. Token til e-conomic hentes bagefter i trin 1 ("Hent token").</p>
@@ -122,6 +127,11 @@ ${advarsler.map(a => `<div class="pl gul" style="margin-bottom:10px">${a}</div>`
 <p class="small" style="margin-top:12px">Engangskopi fra EconAgent: login, AppSecretToken og alle verificerede aftaletokens. Hvert token kontrolleres mod e-conomic, før det gemmes. EconAgent ændres ikke. Nye aftaler får token med knappen "Hent token" på aftalesiden.</p>
 <div class="row"><input type="text" id="eaMappe"${kunAdm} value="${esc(indst.econagentMappe)}" placeholder="EconAgent-mappe, fx O:\\EconAgent" style="flex:1;min-width:220px"><button id="migrer"${kunAdm}>Hent adgang fra EconAgent</button></div>
 <div id="migMsg"></div></dialog>
+<dialog id="dlgRet" class="dlg"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Ret kunde <span class="small" id="retAftale"></span></h2><button type="button" class="sec luk" aria-label="Luk">✕</button></div>
+<label class="small" for="retKunde">REVI-GRAY kundenummer</label><br><input type="text" id="retKunde" style="width:160px"><div id="retMappe" class="small" style="min-height:1.2em;margin:4px 0 8px"></div>
+<label class="small" for="retNavn">Navn i oversigten</label><br><input type="text" id="retNavn" style="width:100%" placeholder=""><div class="small" id="retEco" style="margin:4px 0 10px"></div>
+<p class="small" style="margin:0 0 8px">Skifter du kundenummer, bruger Convert fremover den nye kundemappe. Filer i den gamle kundemappe flyttes ikke. Tomt navn = navnet fra e-conomic.</p>
+<div class="row"><button id="retGem">Gem</button></div><div id="retMsg"></div></dialog>
 <dialog id="dlgIndst" class="dlg"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Programindstillinger <span class="small">gælder alle aftaler</span></h2><button type="button" class="sec luk" title="Luk">✕</button></div>
 <p class="small" style="margin-top:8px">Klientdata-mappen indeholder kundemapperne "&lt;kundenr&gt; &lt;navn&gt;". Convert lægger aftalens filer i &lt;kundemappe&gt;\\GFinans\\&lt;aftalenummer&gt;.</p>
 <div class="row"><input type="text" id="rod"${kunAdm} value="${esc(indst.klientdataRod)}" placeholder="Klientdata-mappe, fx O:\\klientdata" style="flex:1;min-width:220px"><button id="gemRod"${kunAdm}>Gem</button></div>
@@ -144,9 +154,23 @@ const tb = document.querySelector('#liste tbody'), sog = document.getElementById
 // v0.9.5: "Vis skjulte" huskes i browseren
 try { vs.checked = localStorage.getItem('gray-convert-vis-skjulte') === '1'; } catch (e) {}
 vs.addEventListener('change', () => { try { localStorage.setItem('gray-convert-vis-skjulte', vs.checked ? '1' : '0'); } catch (e) {} filtrer(); });
+// v0.10.0: Ret kundenummer og navn
+let retNr = null, retT = null;
+const dRet = document.getElementById('dlgRet'), rK = document.getElementById('retKunde'), rM = document.getElementById('retMappe');
+rK.addEventListener('input', () => { clearTimeout(retT); const v = rK.value.trim(); if (!v) { rM.innerHTML = ''; return; }
+  retT = setTimeout(async () => { try { const r = await api('/api/kundemappe?nr=' + encodeURIComponent(v)); if (rK.value.trim() === v) rM.innerHTML = '<span class="ok">✅ ' + esc(r.kundemappe) + '</span>'; } catch (e) { if (rK.value.trim() === v) rM.innerHTML = '<span class="err">' + esc(e.message).slice(0, 220) + '</span>'; } }, 300); });
+document.getElementById('retGem').onclick = async (e) => {
+  const msg = document.getElementById('retMsg'), b = dRet.dataset; e.target.disabled = true;
+  try {
+    if (rK.value.trim() && rK.value.trim() !== b.kundenr) await api('/api/aftale/' + retNr + '/kunde', {kundenr: rK.value.trim()});
+    if (document.getElementById('retNavn').value.trim() !== b.navn) await api('/api/aftale/' + retNr + '/visningsnavn', {navn: document.getElementById('retNavn').value});
+    location.reload();
+  } catch (err) { besked(msg, esc(err.message), 'err'); e.target.disabled = false; }
+};
 async function synl(tr, data) { try { await api('/api/aftale/' + tr.dataset.nr + '/synlighed', data); location.reload(); } catch (e) { alert(e.message); } }
 tb.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const tr = b.closest('tr');
+  if (b.classList.contains('ret')) { retNr = tr.dataset.nr; Object.assign(dRet.dataset, {kundenr: b.dataset.kundenr, navn: b.dataset.navn}); document.getElementById('retAftale').textContent = 'e-conomic-aftale ' + retNr; rK.value = b.dataset.kundenr; rM.innerHTML = ''; document.getElementById('retNavn').value = b.dataset.navn; document.getElementById('retNavn').placeholder = b.dataset.eco || ''; document.getElementById('retEco').textContent = b.dataset.eco ? 'Navn i e-conomic: ' + b.dataset.eco : ''; document.getElementById('retMsg').innerHTML = ''; dRet.showModal(); return; }
   if (b.classList.contains('skjul')) return synl(tr, {felt: 'skjult', v: tr.dataset.skjult !== '1'});
   if (b.classList.contains('priv')) { const v = Number(b.dataset.v); if (!confirm(v ? 'Gør aftalen privat? Kun du og administrator kan så se den.' : 'Gør aftalen åben for alle brugere?')) return; return synl(tr, {felt: 'privat', v: Boolean(v)}); }
   if (b.classList.contains('overtag')) { if (!confirm('Overtag den private aftale? Den nuværende ejer mister adgangen.')) return; return synl(tr, {felt: 'overtag', v: true}); }
@@ -257,7 +281,7 @@ export function aftaleSide({ nr, status, kunde = { kundenr: null }, indst = {} }
 <p class="small" style="margin:0 0 8px">Bruges, når en importeret periode skal importeres igen (fx med andre momskoder). <b>Slet først linjerne i kassekladden i e-conomic</b> – Convert sletter aldrig i e-conomic. Convert kontrollerer derefter via API, at periodens linjer er væk fra alle kladder, at intet er bogført på bilagsnumrene, og at alle andre registrerede linjer stadig findes (i en kladde eller bogført). Kun da markeres perioden som tilbagekaldt i ImportHistorik (historikken bevares), og konverteringen låses op.</p>
 <div class="row"><select id="tbKonv" ${kunde.kundemappe ? '' : 'disabled'}><option value="">Vælg importeret konvertering …</option></select><button class="sec" id="tbKontrol" ${kunde.kundemappe ? '' : 'disabled'}>Kontrollér</button></div>
 <div id="tbMsg"></div></details>`;
-  return layout(`Aftale ${nr}`, `<h1>Aftale ${esc(nr)} <span id="firmaTop" class="firma"></span></h1><p class="sub"><a href="/">← Vælg en anden aftale</a> · Trinene kontrolleres automatisk ovenfra. Det, du skal gøre, står med fed under hvert trin.</p>
+  return layout(`Aftale ${nr}`, `<h1>Aftale ${esc(nr)} <span id="firmaTop" class="firma"></span></h1><p class="sub"><a href="/">← Kunder</a> · Trinene kontrolleres automatisk ovenfra. Det, du skal gøre, står med fed under hvert trin.</p>
 <div class="guide">
 ${trin(1, 'Forbindelse til e-conomic')}
 ${trin(2, 'Kunde og Uniconta-input')}
@@ -937,5 +961,5 @@ async function logInd() {
 }
 document.getElementById('logind').onclick = logInd;
 ['navn', 'kode'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') logInd(); }));
-`).replace('<a href="/">Aftaler</a>', '');
+`).replace('<a href="/">Kunder</a>', '');
 }
