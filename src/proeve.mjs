@@ -55,7 +55,7 @@ function koer(job, env, logFil, { worker = WORKER, stdin = null, maksTid = MAKS_
 }
 
 // Sandkasse i EconAgents mappemodel med kopier af kundens MappingKilde og ImportHistorik (kun læsning af originalerne)
-function lavSandkasse(aftale, stier, art) {
+export function lavSandkasse(aftale, stier, art) {
   // Kørselsnavn ud fra tidspunktet; to kørsler i samme sekund får hver sin mappe
   const basis = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   let korsel = basis;

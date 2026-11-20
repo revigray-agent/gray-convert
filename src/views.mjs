@@ -252,7 +252,11 @@ export function aftaleSide({ nr, status, kunde = { kundenr: null }, indst = {} }
 <table><tr><td style="width:160px">ImportHistorik</td><td id="ihStatus">${kunde.kundemappe ? (kunde.historik ? '<span class="ok">Findes i aftalemappen</span>' : '<span class="warn">Ingen endnu</span>') : '–'}</td></tr></table>
 <div class="row" style="margin-top:6px"><button class="sec" id="efterKnap" ${kunde.kundemappe ? '' : 'disabled'}>Efterkontrol af kladde</button><button class="sec" id="bilagKnap" ${kunde.kundemappe ? '' : 'disabled'}>Bilagsdiagnose</button><button class="sec" id="kladdeKnap" ${kunde.kundemappe ? '' : 'disabled'}>Grov sammenligning med Uniconta</button></div>
 <div class="row" style="margin-top:6px">${kunde.kundemappe && !kunde.historik ? '<button class="sec" id="ihKnap">Kopiér ImportHistorik fra EconAgent</button>' : ''}${kunde.kundemappe && !kunde.mappingKilde ? '<button class="sec" id="mkKnap">Kopiér MappingKilde fra EconAgent</button>' : ''}</div>
-<div id="diagMsg"></div></details>`;
+<div id="diagMsg"></div>
+<h3 style="margin:18px 0 4px">Nulstil import</h3>
+<p class="small" style="margin:0 0 8px">Bruges, når en importeret periode skal importeres igen (fx med andre momskoder). <b>Slet først linjerne i kassekladden i e-conomic</b> – Convert sletter aldrig i e-conomic. Convert kontrollerer derefter via API, at periodens linjer er væk fra alle kladder, at intet er bogført på bilagsnumrene, og at alle andre registrerede linjer stadig findes (i en kladde eller bogført). Kun da markeres perioden som tilbagekaldt i ImportHistorik (historikken bevares), og konverteringen låses op.</p>
+<div class="row"><select id="tbKonv" ${kunde.kundemappe ? '' : 'disabled'}><option value="">Vælg importeret konvertering …</option></select><button class="sec" id="tbKontrol" ${kunde.kundemappe ? '' : 'disabled'}>Kontrollér</button></div>
+<div id="tbMsg"></div></details>`;
   return layout(`Aftale ${nr}`, `<h1>Aftale ${esc(nr)} <span id="firmaTop" class="firma"></span></h1><p class="sub"><a href="/">← Vælg en anden aftale</a> · Trinene kontrolleres automatisk ovenfra. Det, du skal gøre, står med fed under hvert trin.</p>
 <div class="guide">
 ${trin(1, 'Forbindelse til e-conomic')}
@@ -557,6 +561,32 @@ function bindStam() {
 
 // Trin 3: konvertering – periode, moms og omfang vælges én gang og bruges af prøvekonvertering, import og bilag (v0.8.0)
 let KONV = { konverteringer: [], aktiv: null };
+// v0.9.9: Nulstil import (Værktøjer)
+function tbFyld() {
+  const sel = document.getElementById('tbKonv'); if (!sel) return;
+  const imp = (KONV.konverteringer || []).filter(k => k.status && k.status.import);
+  sel.innerHTML = '<option value="">' + (imp.length ? 'Vælg importeret konvertering …' : 'Ingen importerede konverteringer') + '</option>' + imp.map(k => '<option value="' + esc(k.id) + '">' + esc(k.navn) + ' – importeret ' + esc(String(k.status.import.tid || '').slice(0, 10)) + (k.status.import.linjer ? ' (' + esc(k.status.import.linjer) + ' linjer)' : '') + '</option>').join('');
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#tbKontrol, #tbUdfoer'); if (!b) return;
+  const msg = document.getElementById('tbMsg'), id = document.getElementById('tbKonv').value;
+  if (!id) { besked(msg, 'Vælg en importeret konvertering.', 'err'); return; }
+  b.disabled = true;
+  try {
+    if (b.id === 'tbKontrol') {
+      besked(msg, '⏳ Læser kassekladder og bogførte posteringer i e-conomic …');
+      const r = await api('/api/aftale/' + NR + '/tilbagekald/forbered', {id});
+      const p = 'Periode ' + esc(r.periode.from) + ' – ' + esc(r.periode.to || 'sidste dato') + ': ' + r.grupper + ' bilagsgrupper (' + r.linjer + ' linjer). Kladder: ' + r.kladder.map(k => esc(k.navn) + ' (' + k.linjer + ')').join(', ') + '.';
+      if (!r.ok) besked(msg, pl(p + '<ul>' + r.problemer.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>', 'Ret forholdene i e-conomic (slet periodens linjer i kladden), og tryk &quot;Kontrollér&quot; igen. Intet er ændret.'), '');
+      else { window.TBPLAN = r.planHash; besked(msg, '<div class="pl gul"><b>Klar til at nulstille.</b> ' + p + '<div class="row" style="margin-top:8px"><input type="text" id="tbBekr" placeholder="Skriv aftalenummeret" style="width:200px"><button id="tbUdfoer">Nulstil import</button></div></div>'); }
+    } else {
+      const r = await api('/api/aftale/' + NR + '/tilbagekald/udfoer', {id, planHash: window.TBPLAN, bekraeftelse: document.getElementById('tbBekr').value});
+      besked(msg, '✅ Importen er nulstillet: ' + r.grupper + ' bilagsgrupper (' + r.linjer + ' linjer) er tilbagekaldt i ImportHistorik. Konverteringen er låst op. Siden opdateres …', 'ok');
+      setTimeout(() => location.reload(), 2500);
+    }
+  } catch (err) { besked(msg, esc(err.message), 'err'); }
+  b.disabled = false;
+});
 const OMFANG_TEKST = ${JSON.stringify(OMFANG)};
 const dkDato = iso => iso ? iso.slice(8, 10) + '-' + iso.slice(5, 7) + '-' + iso.slice(0, 4) : '';
 const periodeTekst = k => (k.fra || k.til) ? (dkDato(k.fra) || 'første dato') + ' – ' + (dkDato(k.til) || 'sidste dato') : 'hele filen';
@@ -613,7 +643,7 @@ function bindKonvForm() {
 }
 async function trinKonv() {
   saet('k', 'vent');
-  try { KONV = await api('/api/aftale/' + NR + '/konverteringer', {}); }
+  try { KONV = await api('/api/aftale/' + NR + '/konverteringer', {}); tbFyld(); }
   catch (err) { krop('k').innerHTML = pl(esc(err.message), 'Ret fejlen og genindlæs siden.'); saet('k', 'err', 'kunne ikke læses'); visKonvLinjer(); return false; }
   const k = KONV.konverteringer.find(x => x.id === KONV.aktiv);
   visKonvLinjer();
@@ -729,7 +759,7 @@ document.getElementById('imForbered').onclick = async (e) => {
     const r = await api('/api/aftale/' + NR + '/import-forbered', imValg());
     if (!r.ok) { besked(m, pl(esc(r.fejl).replace(/\\n/g, '<br>'), (r.goer ? esc(r.goer) : 'Ret fejlen og forbered igen.'), aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
     else if (r.intetNyt) { besked(m, '✅ Alle valgte poster er allerede importeret (ImportHistorik). Der er intet nyt at importere.' + imResume(r), 'ok'); }
-    else if (!r.klar) { besked(m, imResume(r) + pl('Importen kan ikke køre endnu:<ul style="margin:4px 0">' + r.blokeringer.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>', 'Ret manglerne (se trin 4 og 5), og tryk "Forbered import" igen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
+    else if (!r.klar) { besked(m, imResume(r) + pl('Importen kan ikke køre endnu:<ul style="margin:4px 0">' + r.blokeringer.map(b => '<li>' + esc(b) + '</li>').join('') + '</ul>', 'Ret manglerne (se trin 4 Analyse), og tryk "Forbered import" igen.', aabnKnap('sti', 'Åbn loggen', r.log)), ''); }
     else {
       IMPLAN = {plan: r.plan, id: KONV.aktiv};
       besked(m, '<div class="ok" style="font-size:16px">KLAR TIL IMPORT</div>' + imResume(r) +

@@ -16,7 +16,7 @@ import { bilagsdiagnose, sammenlignKladde } from './diagnose.mjs';
 import { efterkontrol, kopierHistorikFraEconAgent, historikFil } from './efterkontrol.mjs';
 import { proevekonvertering, opretMappingKilde, gemMomsValg, kontrolStamdata, senesteStamdata, forberedImport, startImport, importStatus, forberedBilag, startBilag, bilagStatus, igangNu } from './proeve.mjs';
 import * as H from './hemmelig.mjs';
-import { hentKonverteringer, gemKonvertering, vaelgKonvertering, aktivKonvertering, valgFor, registrer, oversigtKonvertering } from './konvertering.mjs';
+import { hentKonverteringer, gemKonvertering, vaelgKonvertering, aktivKonvertering, valgFor, registrer, oversigtKonvertering, registrerTilbagekald } from './konvertering.mjs';
 import { NAVN, VERSION, laasFil, browserMappe } from './stier.mjs';
 import { forside, aftaleSide, loginSide } from './views.mjs';
 import * as LOGIN from './login.mjs';
@@ -272,6 +272,21 @@ export function lavServer({ port, stop = () => process.exit(0), igang = igangNu,
         let stamdata; try { stamdata = await kontrolStamdata(m[1], st, await hentEconomicStamdata(m[1]), { omfang, periode }); } catch (e) { stamdata = fejl(e); }
         console.log(`${new Date().toLocaleString('da-DK')} Analyse af ${m[1]} (${s.navn}): MappingKilde ${mapping.ok ? 'ok' : 'fejl'}, kontrol ${kontrolR.status || 'fejl'}, importfiler ${stamdata.ok ? 'ok' : 'fejl'}`);
         return json(res, 200, { mapping, kontrol: kontrolR, stamdata, omfang, varighedSek: Math.round((Date.now() - start) / 1000) });
+      }
+      // v0.9.9: Nulstil import (tilbagekald periode) – EconAgents kontrollerede tilbagekaldelse. Sletter intet i e-conomic.
+      if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/tilbagekald\/(forbered|udfoer)$/.exec(p))) {
+        const b = await laesJson(req);
+        const st = K.stierForAftale(m[1], I.hent().klientdataRod);
+        if (!st) throw new Error('Kundenummeret er ikke angivet for aftalen.');
+        if (igang().some(x => x.aftale === m[1])) throw new Error('Der kører allerede noget for aftalen. Vent, til det er færdigt.');
+        const k = hentKonverteringer(st, m[1]).konverteringer.find(x => x.id === String(b.id || ''));
+        if (!k) throw new Error('Konverteringen findes ikke.');
+        const TB = await import('./tilbagekald.mjs');
+        if (m[2] === 'forbered') return json(res, 200, await TB.forberedTilbagekald(m[1], st, k));
+        const r = await TB.udfoerTilbagekald(m[1], st, k, { planHash: b.planHash, bekraeftelse: b.bekraeftelse, bruger: s.navn });
+        registrerTilbagekald(st, m[1], k.id, { bruger: s.navn, linjer: r.linjer, grupper: r.grupper, periode: r.periode });
+        console.log(`${new Date().toLocaleString('da-DK')} Import nulstillet for ${m[1]} (${k.navn}) af ${s.navn}: ${r.grupper} bilagsgrupper, ${r.linjer} linjer`);
+        return json(res, 200, { ok: true, ...r });
       }
       if (req.method === 'POST' && (m = /^\/api\/aftale\/(\d+)\/stamdata-seneste$/.exec(p))) {
         await laesJson(req);

@@ -106,6 +106,19 @@ export function registrer(stier, aftale, id, felt, data) {
   return k;
 }
 
+// v0.9.9: tilbagekaldt import – konverteringen låses op; importstatus flyttes til historik på konverteringen (intet slettes)
+export function registrerTilbagekald(stier, aftale, id, data) {
+  const d = hentKonverteringer(stier, aftale);
+  const k = d.konverteringer.find(x => x.id === id);
+  if (!k) return null;
+  const st = k.status || {};
+  k.tilbagekaldt = [...(k.tilbagekaldt || []), { tid: new Date().toISOString(), ...data, import: st.import || null, bilag: st.bilag || null }];
+  delete st.import; delete st.bilag;
+  k.status = st; k.laast = false;
+  skriv(konverteringFil(stier, aftale), d);
+  return k;
+}
+
 // v0.8.1: oversigt til forsiden. Læser kun (opretter ikke filen, heller ikke ud fra ImportHistorik).
 // Viser den aktive konvertering og hvor langt den er nået: ikke kørt → prøvekørt → importeret → bilag.
 export function oversigtKonvertering(stier, aftale) {
